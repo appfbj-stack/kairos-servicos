@@ -12,6 +12,9 @@ import {
   DeleteObjectCommand,
   GetObjectCommand,
   HeadObjectCommand,
+  HeadBucketCommand,
+  CreateBucketCommand,
+  PutBucketPolicyCommand,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { v4 as uuid } from 'uuid';
@@ -138,4 +141,33 @@ export async function signedUrl(key: string, expiresInSeconds = 3600): Promise<s
     new GetObjectCommand({ Bucket: BUCKET, Key: key }),
     { expiresIn: expiresInSeconds },
   );
+}
+
+/**
+ * Garante que o bucket S3/MinIO existe e tem policy pública de leitura.
+ * Elimina dependência de container auxiliar `mc` no boot.
+ */
+export async function ensureBucketReady(): Promise<void> {
+  try {
+    await s3.send(new HeadBucketCommand({ Bucket: BUCKET }));
+  } catch {
+    await s3.send(new CreateBucketCommand({ Bucket: BUCKET }));
+    logger.info({ bucket: BUCKET }, 'bucket S3/MinIO criado automaticamente');
+  }
+
+  const publicReadPolicy = JSON.stringify({
+    Version: '2012-10-17',
+    Statement: [
+      {
+        Effect: 'Allow',
+        Principal: { AWS: ['*'] },
+        Action: ['s3:GetObject'],
+        Resource: [`arn:aws:s3:::${BUCKET}/*`],
+      },
+    ],
+  });
+
+  await s3
+    .send(new PutBucketPolicyCommand({ Bucket: BUCKET, Policy: publicReadPolicy }))
+    .catch((err) => logger.warn({ err, bucket: BUCKET }, 'não foi possível aplicar policy pública no bucket'));
 }
