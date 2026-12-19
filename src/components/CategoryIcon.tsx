@@ -25,7 +25,8 @@ import {
   Boxes,
   Users,
   HardHat,
-  PackageCheck
+  PackageCheck,
+  Bike
 } from 'lucide-react';
 
 interface CategoryIconProps {
@@ -58,6 +59,8 @@ export const CategoryIcon: React.FC<CategoryIconProps> = ({ name, className = "w
       return <Users className={className} />;
     case 'Car':
       return <Car className={className} />;
+    case 'Bike':
+      return <Bike className={className} />;
     case 'HeartHandshake':
       return <HeartHandshake className={className} />;
     case 'Smartphone':

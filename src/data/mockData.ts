@@ -141,6 +141,24 @@ export const INITIAL_CATEGORIES: ServiceCategory[] = [
     servicosPadrao: ['Troca de Bateria com Entrega', 'Socorro Mecânico Emergencial', 'Polimento e Cristalização', 'Higienização Interna Automotiva', 'Diagnóstico Eletrônico']
   },
   {
+    id: 'cat-motorista-particular',
+    nome: 'Motorista Particular (Cat. A, B e D)',
+    slug: 'motorista-particular-cat-a-b-e-d',
+    icone: 'Car',
+    descricao: 'Motorista particular habilitado nas categorias A, B e D para viagens, traslados, vans e transporte agendado.',
+    popular: true,
+    servicosPadrao: ['Motorista Particular Cat. B', 'Motorista Cat. D (Van e Micro-ônibus)', 'Viagens e Traslados Aeroporto', 'Motorista Executivo / Diária', 'Apoio para Compras e Consultas']
+  },
+  {
+    id: 'cat-motoboy',
+    nome: 'Motoboy e Entregas',
+    slug: 'motoboy-e-entregas',
+    icone: 'Bike',
+    descricao: 'Entregas rápidas de moto, coleta de documentos, delivery para comércios e encomendas urgentes.',
+    popular: true,
+    servicosPadrao: ['Entregas Rápidas na Cidade', 'Coleta e Entrega de Documentos', 'Delivery para Lojas e Comércios', 'Entregas Urgentes / Express', 'Serviços de Banco e Cartório']
+  },
+  {
     id: 'cat-pet',
     nome: 'Pet & Veterinária',
     slug: 'pet-shops',

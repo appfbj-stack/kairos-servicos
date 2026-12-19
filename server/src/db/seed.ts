@@ -63,6 +63,30 @@ const CATEGORIAS_PADRAO = [
   { nome: 'Manicure e Pedicure', icone: 'Hand', descricao: 'Cuidados com unhas.' },
   { nome: 'Cabeleireira', icone: 'Scissors', descricao: 'Corte, coloração e tratamentos.' },
   { nome: 'Borracharia', icone: 'Circle', descricao: 'Pneus, alinhamento e balanceamento.' },
+  {
+    nome: 'Motorista Particular (Cat. A, B e D)',
+    icone: 'Car',
+    descricao: 'Motorista particular habilitado nas categorias A, B e D para viagens, traslados, vans e transporte agendado.',
+    servicosPadrao: [
+      'Motorista Particular Cat. B',
+      'Motorista Cat. D (Van e Micro-ônibus)',
+      'Viagens e Traslados Aeroporto',
+      'Motorista Executivo / Diária',
+      'Apoio para Compras e Consultas',
+    ],
+  },
+  {
+    nome: 'Motoboy e Entregas',
+    icone: 'Bike',
+    descricao: 'Entregas rápidas de moto, coleta de documentos, delivery para comércios e encomendas urgentes.',
+    servicosPadrao: [
+      'Entregas Rápidas na Cidade',
+      'Coleta e Entrega de Documentos',
+      'Delivery para Lojas e Comércios',
+      'Entregas Urgentes / Express',
+      'Serviços de Banco e Cartório',
+    ],
+  },
   { nome: 'Pet Shop', icone: 'PawPrint', descricao: 'Banho, tosa, rações e acessórios para pets.' },
   { nome: 'Loja de Celular e Assistência', icone: 'Smartphone', descricao: 'Venda de celulares, capinhas, películas e conserto.' },
   { nome: 'Restaurante e Lanchonete', icone: 'UtensilsCrossed', descricao: 'Refeições, lanches, delivery e marmitex.' },
@@ -171,8 +195,8 @@ async function main() {
         slug,
         icone: cat.icone,
         descricao: cat.descricao,
-        popular: ['Eletricista', 'Encanador', 'Diarista', 'Pedreiro', 'Pintor'].includes(cat.nome),
-        servicosPadrao: [],
+        popular: ['Eletricista', 'Encanador', 'Diarista', 'Pedreiro', 'Pintor', 'Motorista Particular (Cat. A, B e D)', 'Motoboy e Entregas'].includes(cat.nome),
+        servicosPadrao: ('servicosPadrao' in cat && Array.isArray(cat.servicosPadrao)) ? cat.servicosPadrao : [],
       });
     }
   }
