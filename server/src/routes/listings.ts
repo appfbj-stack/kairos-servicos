@@ -124,10 +124,10 @@ router.post(
 
     const data = createListingSchema.parse(req.body);
 
-    // Profissional recebe 10 créditos grátis (validade 6 meses) ao criar listing.
-    // Empresa não recebe (paga destaque à parte).
+    // Profissional recebe 5 créditos grátis ao criar listing.
+    // Após acabar os 5 créditos, escolhe um dos 3 planos mensais via Cakto.
     const isProfissional = req.user!.role === 'profissional';
-    const creditos = isProfissional ? 10 : 0;
+    const creditos = isProfissional ? 5 : 0;
     const creditosExpiraEm = isProfissional
       ? new Date(Date.now() + 180 * 24 * 60 * 60 * 1000) // 6 meses
       : null;

@@ -189,4 +189,29 @@ export const SettingsApi = {
   public: () => request<{ settings: Record<string, unknown> }>('GET', '/settings/public'),
 };
 
+// ===== Planos & Assinatura Cakto =====
+export interface PlanCatalogItem {
+  slug: 'basico_20' | 'profissional_50' | 'premium_80';
+  name: string;
+  tagline: string;
+  description: string;
+  priceMonthly: number;
+  creditsPerMonth: number;
+  popular: boolean;
+  badge: string | null;
+  bannerUrl: string;
+  features: string[];
+  checkoutUrl: string | null;
+  caktoConfigured: boolean;
+}
+
+export const PlansApi = {
+  list: () =>
+    request<{
+      freeCreditsOnSignup: number;
+      provider: 'cakto';
+      plans: PlanCatalogItem[];
+    }>('GET', '/plans'),
+};
+
 export { API_URL };

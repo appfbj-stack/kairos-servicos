@@ -1,20 +1,15 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
-  X,
-  QrCode,
-  Copy,
   Check,
-  Zap,
+  Crown,
+  ExternalLink,
   ShieldCheck,
   Sparkles,
-  ArrowRight,
-  Clock,
-  HelpCircle,
-  AlertCircle
+  X,
+  Zap,
 } from 'lucide-react';
 import { Professional } from '../types.ts';
-import { generatePixPayload, generatePixQRCodeDataURL, DEFAULT_PIX_CONFIG } from '../utils/pix.ts';
-import { StorageService } from '../services/storage.ts';
+import { PlansApi, type PlanCatalogItem } from '../services/api.ts';
 
 interface PixPaymentModalProps {
   isOpen: boolean;
@@ -24,257 +19,263 @@ interface PixPaymentModalProps {
   pendingRequestIdToUnlock?: string;
 }
 
+const FALLBACK_PLANS: PlanCatalogItem[] = [
+  {
+    slug: 'basico_20',
+    name: 'Plano Básico',
+    tagline: 'Ideal para começar a fechar serviços toda semana',
+    description:
+      'Perfeito para profissionais autônomos que querem manter a agenda ativa com fluxo constante de clientes novos na sua cidade.',
+    priceMonthly: 29.9,
+    creditsPerMonth: 20,
+    popular: false,
+    badge: 'Entrada',
+    bannerUrl: '/plans/plan-basico.jpg',
+    features: [
+      '20 créditos liberados automaticamente todo mês',
+      'Acesso direto ao WhatsApp dos clientes interessados',
+      'Perfil verificado nas buscas da sua cidade',
+      'Renovação automática via PIX ou Cartão na Cakto',
+    ],
+    checkoutUrl: null,
+    caktoConfigured: false,
+  },
+  {
+    slug: 'profissional_50',
+    name: 'Plano Profissional',
+    tagline: 'Melhor custo-benefício para quem atende todo dia',
+    description:
+      'Para profissionais com alta disponibilidade que querem captar muito mais orçamentos pagando menos por cada contato desbloqueado.',
+    priceMonthly: 49.9,
+    creditsPerMonth: 50,
+    popular: true,
+    badge: 'Mais Popular',
+    bannerUrl: '/plans/plan-profissional.jpg',
+    features: [
+      '50 créditos liberados automaticamente todo mês',
+      'Menor custo por oportunidade desbloqueada',
+      'Destaque prioritário nas buscas por categoria',
+      'Renovação automática via PIX ou Cartão na Cakto',
+    ],
+    checkoutUrl: null,
+    caktoConfigured: false,
+  },
+  {
+    slug: 'premium_80',
+    name: 'Plano Premium',
+    tagline: 'Escala máxima para equipes e profissionais de alta demanda',
+    description:
+      'Pensado para quem quer dominar a região, atender múltiplos bairros e nunca perder um pedido por falta de créditos.',
+    priceMonthly: 79.9,
+    creditsPerMonth: 80,
+    popular: false,
+    badge: 'Escala Máxima',
+    bannerUrl: '/plans/plan-premium.jpg',
+    features: [
+      '80 créditos liberados automaticamente todo mês',
+      'Máxima visibilidade para profissionais e equipes',
+      'Prioridade no recebimento de pedidos urgentes',
+      'Renovação automática via PIX ou Cartão na Cakto',
+    ],
+    checkoutUrl: null,
+    caktoConfigured: false,
+  },
+];
+
+function formatBRL(value: number): string {
+  return value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+}
+
 export const PixPaymentModal: React.FC<PixPaymentModalProps> = ({
   isOpen,
   onClose,
   professional,
-  onSuccess,
-  pendingRequestIdToUnlock
 }) => {
-  const [copiedKey, setCopiedKey] = useState(false);
-  const [copiedPayload, setCopiedPayload] = useState(false);
-  const [qrCodeUrl, setQrCodeUrl] = useState<string>('');
-  const [pixPayload, setPixPayload] = useState<string>('');
-  const [isVerifying, setIsVerifying] = useState(false);
-  const [successPaid, setSuccessPaid] = useState(false);
-
-  const valor = 9.99;
-  const oportunidades = 10;
-  const cpfChave = DEFAULT_PIX_CONFIG.chavePix; // 02598018796
-  const cpfFormatado = '025.980.187-96';
+  const [plans, setPlans] = useState<PlanCatalogItem[]>(FALLBACK_PLANS);
+  const [loading, setLoading] = useState(false);
+  const [selectedNotice, setSelectedNotice] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isOpen) return;
-
-    setCopiedKey(false);
-    setCopiedPayload(false);
-    setIsVerifying(false);
-    setSuccessPaid(false);
-
-    const payload = generatePixPayload({
-      chavePix: cpfChave,
-      nomeRecebedor: 'FERNANDO BORGES',
-      cidade: 'SOROCABA',
-      valor: valor,
-      txid: `OP10${Date.now().toString().slice(-4)}`
-    });
-    setPixPayload(payload);
-
-    generatePixQRCodeDataURL(payload).then((url) => {
-      setQrCodeUrl(url);
-    });
-  }, [isOpen, cpfChave, valor]);
+    setSelectedNotice(null);
+    setLoading(true);
+    void PlansApi.list()
+      .then((res) => {
+        if (res.plans?.length) setPlans(res.plans);
+      })
+      .catch(() => {
+        setPlans(FALLBACK_PLANS);
+      })
+      .finally(() => setLoading(false));
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
-  const handleCopyKey = () => {
-    navigator.clipboard.writeText(cpfChave);
-    setCopiedKey(true);
-    setTimeout(() => setCopiedKey(false), 2000);
-  };
+  const saldoAtual =
+    typeof professional.oportunidadesDisponiveis === 'number'
+      ? professional.oportunidadesDisponiveis
+      : 0;
 
-  const handleCopyPayload = () => {
-    navigator.clipboard.writeText(pixPayload);
-    setCopiedPayload(true);
-    setTimeout(() => setCopiedPayload(false), 2000);
-  };
-
-  const handleConfirmPayment = () => {
-    setIsVerifying(true);
-    setTimeout(() => {
-      const updated = StorageService.addProfessionalCredits(
-        professional.id,
-        oportunidades,
-        valor,
-        cpfChave
+  const handleSubscribe = (plan: PlanCatalogItem) => {
+    if (plan.checkoutUrl) {
+      window.open(plan.checkoutUrl, '_blank', 'noopener,noreferrer');
+      setSelectedNotice(
+        `Checkout da Cakto aberto para o ${plan.name} (${plan.creditsPerMonth} créditos/mês). Assim que o pagamento for aprovado, seus créditos serão liberados automaticamente.`,
       );
+      return;
+    }
 
-      // If there was a pending request to unlock, unlock it right away
-      let finalPro = updated;
-      if (pendingRequestIdToUnlock) {
-        finalPro = StorageService.unlockServiceRequestForPro(updated.id, pendingRequestIdToUnlock);
-      }
-
-      setIsVerifying(false);
-      setSuccessPaid(true);
-
-      setTimeout(() => {
-        onSuccess(finalPro);
-        onClose();
-      }, 1500);
-    }, 1200);
+    setSelectedNotice(
+      `O link de checkout automático da Cakto para o ${plan.name} (${formatBRL(plan.priceMonthly)}/mês) está sendo vinculado. Em instantes estará ativo!`,
+    );
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs overflow-y-auto">
-      <div className="w-full max-w-lg bg-white rounded-3xl shadow-2xl border border-slate-100 overflow-hidden my-6 animate-in fade-in zoom-in-95 duration-150">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-3 sm:p-5 backdrop-blur-xs overflow-y-auto">
+      <div className="w-full max-w-5xl bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden my-6 animate-in fade-in zoom-in-95 duration-150">
         {/* Header */}
-        <div className="bg-gradient-to-r from-teal-800 via-teal-900 to-slate-950 text-white p-5 flex items-start justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-amber-400/20 text-amber-300 border border-amber-300/30 flex items-center justify-center">
-              <Zap className="w-5 h-5 fill-amber-400 text-amber-400" />
+        <div className="bg-gradient-to-r from-slate-950 via-teal-950 to-emerald-950 text-white p-5 sm:p-6 flex items-start justify-between gap-4">
+          <div className="flex items-start gap-3.5">
+            <div className="w-11 h-11 rounded-2xl bg-emerald-400/20 text-emerald-300 border border-emerald-400/30 flex items-center justify-center shrink-0">
+              <Zap className="w-5 h-5 fill-emerald-400 text-emerald-400" />
             </div>
             <div>
-              <h2 className="text-lg font-bold">Liberação de Oportunidades PIX</h2>
-              <p className="text-xs text-teal-200">
-                Pague direto na sua tela e desbloqueie contatos de clientes
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-lg sm:text-xl font-extrabold tracking-tight">
+                  Escolha seu Plano Mensal · Kairós Serviços
+                </h2>
+                <span className="inline-flex items-center gap-1 rounded-full bg-white/10 border border-white/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-200">
+                  Saldo atual: {saldoAtual} crédito{saldoAtual === 1 ? '' : 's'}
+                </span>
+              </div>
+              <p className="text-xs sm:text-sm text-teal-100/90 mt-1">
+                Após os <strong>5 créditos gratuitos</strong>, assine um plano mensal com pagamento automático na <strong>Cakto</strong> (PIX ou Cartão) e liberação imediata.
               </p>
             </div>
           </div>
+
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 rounded-xl bg-white/10 text-slate-300 hover:text-white hover:bg-white/20 transition cursor-pointer"
+            aria-label="Fechar modal de planos"
+            className="rounded-xl p-2 text-slate-300 hover:bg-white/10 hover:text-white transition cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Content */}
-        <div className="p-6 space-y-5">
-          {successPaid ? (
-            <div className="text-center py-8 space-y-3">
-              <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto animate-bounce">
-                <Check className="w-8 h-8 stroke-[3]" />
-              </div>
-              <h3 className="text-xl font-extrabold text-slate-900">
-                Pagamento Confirmado com Sucesso!
-              </h3>
-              <p className="text-sm text-slate-600 max-w-xs mx-auto">
-                <span className="font-bold text-emerald-700">10 oportunidades de serviço</span> foram creditadas imediatamente na sua conta.
-              </p>
-              <div className="inline-flex items-center gap-1.5 text-xs text-slate-500 bg-slate-100 px-3 py-1 rounded-full">
-                <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                <span>Atualizando seu painel...</span>
-              </div>
+        {/* Body */}
+        <div className="p-5 sm:p-6 bg-slate-50 space-y-5">
+          {selectedNotice && (
+            <div className="rounded-2xl border border-teal-200 bg-teal-50 px-4 py-3 text-xs sm:text-sm text-teal-900 flex items-start gap-2.5">
+              <Sparkles className="w-4 h-4 text-teal-600 shrink-0 mt-0.5" />
+              <span>{selectedNotice}</span>
             </div>
-          ) : (
-            <>
-              {/* Value & Package Highlight Box */}
-              <div className="bg-gradient-to-br from-teal-50 to-emerald-50 rounded-2xl p-4 border border-teal-200/80 flex items-center justify-between">
-                <div>
-                  <span className="text-[11px] font-extrabold text-teal-800 uppercase tracking-wider block">
-                    Pacote Profissional Selecionado
-                  </span>
-                  <div className="flex items-baseline gap-2 mt-0.5">
-                    <span className="text-2xl font-black text-slate-900">
-                      R$ 9,99
-                    </span>
-                    <span className="text-xs font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-md">
-                      = 10 Oportunidades
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-600 mt-1">
-                    Cada oportunidade libera o WhatsApp e contato direto de um cliente para fechar serviço.
-                  </p>
-                </div>
-                <div className="text-right pl-3 border-l border-teal-200">
-                  <span className="text-[10px] text-slate-500 block">Custo por cliente:</span>
-                  <span className="text-sm font-bold text-slate-800">R$ 0,99</span>
-                </div>
-              </div>
+          )}
 
-              {/* QR Code section */}
-              <div className="text-center bg-slate-50 p-4 rounded-2xl border border-slate-200">
-                <span className="text-xs font-bold text-slate-700 block mb-2">
-                  Abra o aplicativo do seu banco e aponte a câmera:
-                </span>
-
-                <div className="inline-block p-2 bg-white rounded-2xl shadow-sm border border-slate-200">
-                  {qrCodeUrl ? (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
+            {plans.map((plan) => {
+              const costPerCredit = plan.priceMonthly / plan.creditsPerMonth;
+              return (
+                <div
+                  key={plan.slug}
+                  className={`flex flex-col rounded-2xl overflow-hidden bg-white transition shadow-sm hover:shadow-md ${
+                    plan.popular
+                      ? 'border-2 border-teal-600 ring-4 ring-teal-500/10'
+                      : 'border border-slate-200'
+                  }`}
+                >
+                  {/* Banner 16:9 */}
+                  <div className="relative h-36 sm:h-40 w-full overflow-hidden bg-slate-900">
                     <img
-                      src={qrCodeUrl}
-                      alt="QR Code Pix R$ 9,99"
-                      className="w-48 h-48 sm:w-56 sm:h-56 object-contain rounded-lg mx-auto"
+                      src={plan.bannerUrl}
+                      alt={plan.name}
+                      className="h-full w-full object-cover"
                     />
-                  ) : (
-                    <div className="w-48 h-48 flex items-center justify-center text-slate-400">
-                      <QrCode className="w-12 h-12 animate-pulse" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/20 to-transparent" />
+                    {plan.badge && (
+                      <span
+                        className={`absolute top-3 right-3 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold shadow ${
+                          plan.popular
+                            ? 'bg-amber-400 text-slate-950'
+                            : 'bg-white/90 text-slate-900'
+                        }`}
+                      >
+                        {plan.slug === 'premium_80' && <Crown className="w-3 h-3" />}
+                        {plan.badge}
+                      </span>
+                    )}
+                    <div className="absolute bottom-3 left-3.5 right-3.5">
+                      <h3 className="text-lg font-extrabold text-white leading-tight">
+                        {plan.name}
+                      </h3>
+                      <p className="text-[11px] text-slate-200 line-clamp-1">{plan.tagline}</p>
                     </div>
-                  )}
-                </div>
-
-                <div className="mt-3 flex items-center justify-center gap-1.5 text-xs text-slate-500">
-                  <Clock className="w-3.5 h-3.5 text-slate-400" />
-                  <span>Liberação automática em segundos</span>
-                </div>
-              </div>
-
-              {/* CPF Key and Copia e Cola */}
-              <div className="space-y-2.5">
-                {/* CPF Key */}
-                <div className="bg-white rounded-xl border border-slate-200 p-3 flex items-center justify-between gap-3">
-                  <div>
-                    <span className="text-[10px] uppercase font-bold text-slate-500 block">
-                      Chave PIX (CPF do Titular)
-                    </span>
-                    <span className="text-sm font-mono font-bold text-slate-900">
-                      {cpfFormatado}
-                    </span>
-                    <span className="text-[11px] text-slate-500 block">
-                      Favorecido: Fernando Borges
-                    </span>
                   </div>
-                  <button
-                    onClick={handleCopyKey}
-                    className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shrink-0"
-                  >
-                    {copiedKey ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-                    <span>{copiedKey ? 'Copiado!' : 'Copiar CPF'}</span>
-                  </button>
-                </div>
 
-                {/* Pix Copia e Cola */}
-                <div className="bg-white rounded-xl border border-slate-200 p-3">
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="text-[10px] uppercase font-bold text-slate-500">
-                      Pix Copia e Cola (Código Completo)
-                    </span>
+                  {/* Pricing & credits */}
+                  <div className="p-4 sm:p-5 flex-1 flex flex-col">
+                    <div className="flex items-baseline justify-between gap-2 pb-3 border-b border-slate-100">
+                      <div>
+                        <span className="text-2xl sm:text-3xl font-black text-slate-900">
+                          {formatBRL(plan.priceMonthly)}
+                        </span>
+                        <span className="text-xs font-medium text-slate-500">/mês</span>
+                      </div>
+                      <span className="rounded-xl bg-emerald-50 border border-emerald-200 px-2.5 py-1 text-xs font-extrabold text-emerald-700">
+                        {plan.creditsPerMonth} créditos
+                      </span>
+                    </div>
+
+                    <p className="text-[11px] text-slate-500 mt-2">
+                      Apenas <strong className="text-slate-700">{formatBRL(costPerCredit)}</strong> por crédito · renovação mensal automática
+                    </p>
+
+                    <p className="text-xs text-slate-600 mt-2.5 leading-relaxed">
+                      {plan.description}
+                    </p>
+
+                    <ul className="mt-3.5 space-y-2 flex-1">
+                      {plan.features.map((feat) => (
+                        <li key={feat} className="flex items-start gap-2 text-xs text-slate-700">
+                          <Check className="w-4 h-4 text-teal-600 shrink-0 mt-0.5" />
+                          <span>{feat}</span>
+                        </li>
+                      ))}
+                    </ul>
+
                     <button
-                      onClick={handleCopyPayload}
-                      className="text-xs font-bold text-teal-700 hover:text-teal-800 flex items-center gap-1 cursor-pointer"
+                      type="button"
+                      disabled={loading}
+                      onClick={() => handleSubscribe(plan)}
+                      className={`mt-5 w-full inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold transition cursor-pointer disabled:opacity-50 ${
+                        plan.popular
+                          ? 'bg-teal-600 text-white hover:bg-teal-700 shadow-sm'
+                          : 'bg-slate-900 text-white hover:bg-slate-800'
+                      }`}
                     >
-                      {copiedPayload ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-                      <span>{copiedPayload ? 'Código Copiado!' : 'Copiar Código'}</span>
+                      <span>Assinar {plan.name}</span>
+                      <ExternalLink className="w-4 h-4" />
                     </button>
                   </div>
-                  <input
-                    type="text"
-                    readOnly
-                    value={pixPayload}
-                    onClick={handleCopyPayload}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-lg text-[11px] font-mono p-2 text-slate-600 truncate cursor-pointer focus:ring-1 focus:ring-teal-500"
-                  />
                 </div>
-              </div>
+              );
+            })}
+          </div>
 
-              {/* Confirm / Release Button */}
-              <div className="pt-2">
-                <button
-                  id="btn-confirm-pix-payment"
-                  disabled={isVerifying}
-                  onClick={handleConfirmPayment}
-                  className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-extrabold text-sm transition flex items-center justify-center gap-2 shadow-md shadow-emerald-600/25 cursor-pointer disabled:opacity-50"
-                >
-                  {isVerifying ? (
-                    <>
-                      <div className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />
-                      <span>Verificando e liberando créditos...</span>
-                    </>
-                  ) : (
-                    <>
-                      <ShieldCheck className="w-5 h-5 text-amber-300" />
-                      <span>Já Realizei o Pagamento • Liberar 10 Oportunidades</span>
-                    </>
-                  )}
-                </button>
-
-                <p className="text-[11px] text-center text-slate-500 mt-2 flex items-center justify-center gap-1">
-                  <ShieldCheck className="w-3 h-3 text-emerald-600 inline" />
-                  <span>Sem comissão sobre serviços fechados. O valor total do trabalho fica 100% com você!</span>
-                </p>
-              </div>
-            </>
-          )}
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 text-xs text-slate-500">
+            <div className="inline-flex items-center gap-1.5">
+              <ShieldCheck className="w-4 h-4 text-teal-600" />
+              <span>Pagamento seguro processado pela <strong>Cakto</strong> · liberação automática via webhook.</span>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="text-slate-600 hover:text-slate-900 font-semibold cursor-pointer"
+            >
+              Fechar
+            </button>
+          </div>
         </div>
       </div>
     </div>

@@ -27,6 +27,7 @@ import proposalsRouter from './routes/proposals.ts';
 import pixRouter from './routes/pix.ts';
 import adminRouter from './routes/admin.ts';
 import settingsRouter from './routes/settings.ts';
+import caktoRouter from './routes/cakto.ts';
 
 const PORT = Number(process.env.PORT ?? 3051);
 const NODE_ENV = process.env.NODE_ENV ?? 'development';
@@ -43,7 +44,14 @@ app.use(cors({
   origin: process.env.CORS_ORIGIN ?? 'http://localhost:5173',
   credentials: true,
 }));
-app.use(express.json({ limit: '2mb' }));
+app.use(
+  express.json({
+    limit: '2mb',
+    verify: (req, _res, buf) => {
+      (req as Request & { rawBody?: string }).rawBody = buf.toString('utf8');
+    },
+  }),
+);
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 app.use(pinoHttp({ logger }));
@@ -128,6 +136,7 @@ app.use('/api/proposals', proposalsRouter);
 app.use('/api/pix', pixRouter);
 app.use('/api/admin', adminRouter);
 app.use('/api', settingsRouter); // /settings/public e /admin/settings
+app.use('/api', caktoRouter);    // /plans e /webhooks/cakto
 
 // ===== 404 =====
 app.use((req: Request, res: Response) => {

@@ -50,6 +50,9 @@ export const planTypeEnum = pgEnum('plan_type', [
   'gratuito_6_meses',
   'profissional',
   'pacote_10_creditos',
+  'basico_20',
+  'profissional_50',
+  'premium_80',
 ]);
 
 export const planStatusEnum = pgEnum('plan_status', [
@@ -401,6 +404,48 @@ export const auditLogs = pgTable(
   (t) => ({
     tipoIdx: index('audit_tipo_idx').on(t.tipo, t.criadoEm),
     usuarioIdx: index('audit_usuario_idx').on(t.usuarioId),
+  }),
+);
+
+// ============================================================
+// Cakto Billing (assinaturas + idempotência de webhooks)
+// ============================================================
+
+export const caktoSubscriptions = pgTable(
+  'cakto_subscriptions',
+  {
+    id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
+    userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    listingId: uuid('listing_id').references(() => listings.id, { onDelete: 'set null' }),
+    planSlug: varchar('plan_slug', { length: 60 }).notNull(),
+    caktoCustomerId: varchar('cakto_customer_id', { length: 120 }),
+    caktoSubscriptionId: varchar('cakto_subscription_id', { length: 120 }),
+    caktoProductId: varchar('cakto_product_id', { length: 120 }),
+    caktoOfferId: varchar('cakto_offer_id', { length: 120 }),
+    paymentMethod: varchar('payment_method', { length: 40 }),
+    status: varchar('status', { length: 30 }).notNull().default('pending'),
+    currentPeriodEnd: timestamp('current_period_end', { withTimezone: true }),
+    criadoEm: timestamp('criado_em', { withTimezone: true }).notNull().defaultNow(),
+    atualizadoEm: timestamp('atualizado_em', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    userUniqueIdx: uniqueIndex('cakto_subs_user_idx').on(t.userId),
+    subIdIdx: index('cakto_subs_cakto_id_idx').on(t.caktoSubscriptionId),
+  }),
+);
+
+export const caktoWebhookEvents = pgTable(
+  'cakto_webhook_events',
+  {
+    id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
+    eventId: varchar('event_id', { length: 160 }).notNull(),
+    eventType: varchar('event_type', { length: 80 }).notNull(),
+    signatureValid: boolean('signature_valid').notNull().default(true),
+    payload: jsonb('payload').notNull(),
+    processedAt: timestamp('processed_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    eventIdUniqueIdx: uniqueIndex('cakto_events_event_id_idx').on(t.eventId),
   }),
 );
 
