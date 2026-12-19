@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Sparkles,
   X,
@@ -24,13 +24,22 @@ export const SmartOrderClassifierModal: React.FC<SmartOrderClassifierModalProps>
   initialQuery = '',
   onProceedToRequest
 }) => {
-  if (!isOpen) return null;
-
   const [text, setText] = useState(initialQuery || '');
   const [result, setResult] = useState<SmartClassificationResult | null>(
     initialQuery ? StorageService.classifyNaturalLanguageRequest(initialQuery) : null
   );
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+
+  useEffect(() => {
+    if (isOpen) {
+      const nextText = initialQuery || '';
+      setText(nextText);
+      setResult(nextText ? StorageService.classifyNaturalLanguageRequest(nextText) : null);
+      setIsAnalyzing(false);
+    }
+  }, [isOpen, initialQuery]);
+
+  if (!isOpen) return null;
 
   const handleAnalyze = (e: React.FormEvent) => {
     e.preventDefault();

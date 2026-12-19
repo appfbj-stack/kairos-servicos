@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   X,
   User,
@@ -39,8 +39,6 @@ export const ClientRegisterModal: React.FC<ClientRegisterModalProps> = ({
   onSuccess,
   onSwitchToProfessional
 }) => {
-  if (!isOpen) return null;
-
   const [nome, setNome] = useState('');
   const [email, setEmail] = useState('');
   const [telefone, setTelefone] = useState('');
@@ -51,6 +49,23 @@ export const ClientRegisterModal: React.FC<ClientRegisterModalProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [createdUser, setCreatedUser] = useState<UserType | null>(null);
   const [errorMessage, setErrorMessage] = useState('');
+
+  useEffect(() => {
+    if (isOpen) {
+      setNome('');
+      setEmail('');
+      setTelefone('');
+      setBairro(selectedCity.bairros?.[0] || 'Campolim');
+      setCustomBairro('');
+      setIsCustomBairro(false);
+      setSelectedAvatar(PRESET_AVATARS[0]);
+      setIsSubmitting(false);
+      setCreatedUser(null);
+      setErrorMessage('');
+    }
+  }, [isOpen, selectedCity]);
+
+  if (!isOpen) return null;
 
   const formatPhone = (val: string) => {
     const digits = val.replace(/\D/g, '').slice(0, 11);

@@ -1,0 +1,1355 @@
+import React, { useState, useEffect } from 'react';
+import {
+  Hourglass,
+  ArrowRight,
+  Check,
+  Copy,
+  Share2,
+  Plus,
+  X,
+  CheckCircle2,
+  Briefcase,
+  User as UserIcon,
+  MessageCircle,
+  ExternalLink
+} from 'lucide-react';
+import { City, ServiceCategory, Professional, User } from '../types.ts';
+import { StorageService } from '../services/storage.ts';
+
+import heroProImg from '../assets/images/lp_hero_pro_1797670427077.jpg';
+import heroClientImg from '../assets/images/lp_hero_client_1797670427125.jpg';
+import tradesShowcaseImg from '../assets/images/lp_showcase_trades_1797670428540.jpg';
+
+export type LandingAudience = 'profissional' | 'cliente';
+
+interface LandingCaptureViewProps {
+  initialAudience?: LandingAudience;
+  selectedCity: City;
+  cities: City[];
+  categories: ServiceCategory[];
+  professionalsCount: number;
+  onChangeCity: (city: City) => void;
+  onEnterMarketplace: (tab?: string) => void;
+  onProfessionalRegistered: (pro: Professional, user: User) => void;
+  onClientRegistered: (user: User, proceedToRequest: boolean, preferredCategoryId?: string) => void;
+}
+
+const DEFAULT_PRO_AVATAR = heroProImg;
+const DEFAULT_CLIENT_AVATAR = heroClientImg;
+
+export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
+  initialAudience = 'profissional',
+  selectedCity,
+  cities,
+  categories,
+  professionalsCount,
+  onChangeCity,
+  onEnterMarketplace,
+  onProfessionalRegistered,
+  onClientRegistered
+}) => {
+  const [audience, setAudience] = useState<LandingAudience>(initialAudience);
+  const [copiedLinkType, setCopiedLinkType] = useState<'profissional' | 'cliente' | null>(null);
+  const [heroImgFailed, setHeroImgFailed] = useState(false);
+  const [tradesImgFailed, setTradesImgFailed] = useState(false);
+
+  const cityNeighborhoods =
+    selectedCity.bairrosPrincipais && selectedCity.bairrosPrincipais.length > 0
+      ? selectedCity.bairrosPrincipais
+      : selectedCity.bairros || ['Campolim', 'Centro', 'Wanel Ville', 'Trujillo'];
+
+  // Professional form state
+  const [proNome, setProNome] = useState('');
+  const [proWhatsapp, setProWhatsapp] = useState('');
+  const [proEmail, setProEmail] = useState('');
+  const [proCategoriaId, setProCategoriaId] = useState(categories[0]?.id || 'cat-eletrica');
+  const [proTitulo, setProTitulo] = useState('');
+  const [proBairroBase, setProBairroBase] = useState(cityNeighborhoods[0] || 'Campolim');
+  const [proAtendeTodaCidade, setProAtendeTodaCidade] = useState(true);
+  const [proServicos, setProServicos] = useState<string[]>(() => {
+    const firstCat = categories[0];
+    const firstSug = firstCat?.servicosPadrao?.[0] || firstCat?.servicosExemplos?.[0];
+    return firstSug ? [firstSug] : ['Atendimento em domicílio'];
+  });
+  const [proNovoServico, setProNovoServico] = useState('');
+  const [proDescricao, setProDescricao] = useState('');
+  const [proErrors, setProErrors] = useState<Record<string, string>>({});
+  const [proSubmitting, setProSubmitting] = useState(false);
+  const [registeredPro, setRegisteredPro] = useState<{ professional: Professional; user: User } | null>(null);
+
+  // Client form state
+  const [cliNome, setCliNome] = useState('');
+  const [cliWhatsapp, setCliWhatsapp] = useState('');
+  const [cliEmail, setCliEmail] = useState('');
+  const [cliBairro, setCliBairro] = useState(cityNeighborhoods[0] || 'Campolim');
+  const [cliCustomBairro, setCliCustomBairro] = useState('');
+  const [cliIsCustomBairro, setCliIsCustomBairro] = useState(false);
+  const [cliCategoriaInteresse, setCliCategoriaInteresse] = useState('');
+  const [cliError, setCliError] = useState('');
+  const [cliSubmitting, setCliSubmitting] = useState(false);
+  const [registeredClient, setRegisteredClient] = useState<User | null>(null);
+
+  useEffect(() => {
+    setAudience(initialAudience);
+  }, [initialAudience]);
+
+  useEffect(() => {
+    setHeroImgFailed(false);
+  }, [audience]);
+
+  useEffect(() => {
+    const firstNeighborhood = cityNeighborhoods[0] || 'Campolim';
+    setProBairroBase(firstNeighborhood);
+    setCliBairro(firstNeighborhood);
+  }, [selectedCity.id]);
+
+  // Keep URL query parameter synchronized for direct link sharing
+  const switchAudience = (next: LandingAudience, scrollToForm = false) => {
+    setAudience(next);
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set('lp', next === 'profissional' ? 'profissionais' : 'clientes');
+      window.history.replaceState({}, '', url.toString());
+    } catch {
+      // Ignore if URL update is restricted
+    }
+    if (scrollToForm) {
+      const formEl = document.getElementById('formulario-cadastro');
+      formEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
+  const buildShareUrl = (target: LandingAudience) => {
+    const base = `${window.location.origin}${window.location.pathname}`;
+    return `${base}?lp=${target === 'profissional' ? 'profissionais' : 'clientes'}`;
+  };
+
+  const handleCopyShareLink = (target: LandingAudience) => {
+    const link = buildShareUrl(target);
+    navigator.clipboard.writeText(link);
+    setCopiedLinkType(target);
+    setTimeout(() => setCopiedLinkType(null), 2200);
+  };
+
+  const buildWhatsAppInviteUrl = (target: LandingAudience) => {
+    const link = buildShareUrl(target);
+    const text =
+      target === 'profissional'
+        ? `Olá! Estamos abrindo o cadastro de profissionais fundadores no Kairos Serviços em ${selectedCity.nome}. O cadastro é gratuito, sem comissão e o cliente chama direto no WhatsApp. Cadastre-se aqui: ${link}`
+        : `Olá! Já está no ar o Kairos Serviços em ${selectedCity.nome} para encontrar profissionais verificados no seu bairro com contato direto no WhatsApp. Cadastre-se grátis: ${link}`;
+    return `https://wa.me/?text=${encodeURIComponent(text)}`;
+  };
+
+  const formatPhone = (val: string) => {
+    const digits = val.replace(/\D/g, '').slice(0, 11);
+    if (digits.length <= 2) return digits ? `(${digits}` : '';
+    if (digits.length <= 7) return `(${digits.slice(0, 2)}) ${digits.slice(2)}`;
+    return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
+  };
+
+  const currentProCategory = categories.find(c => c.id === proCategoriaId);
+  const categorySuggestions =
+    currentProCategory?.servicosPadrao || currentProCategory?.servicosExemplos || [];
+
+  const handleProCategoryChange = (catId: string) => {
+    setProCategoriaId(catId);
+    const found = categories.find(c => c.id === catId);
+    const sugs = found?.servicosPadrao || found?.servicosExemplos || [];
+    if (sugs.length > 0) {
+      setProServicos(sugs.slice(0, 2));
+    }
+  };
+
+  const handleAddProService = (srv: string) => {
+    const clean = srv.trim();
+    if (!clean) return;
+    if (!proServicos.includes(clean)) {
+      setProServicos(prev => [...prev, clean]);
+    }
+    setProNovoServico('');
+  };
+
+  const handleRemoveProService = (srv: string) => {
+    setProServicos(prev => prev.filter(item => item !== srv));
+  };
+
+  const handleSubmitProfessional = (e: React.FormEvent) => {
+    e.preventDefault();
+    const errs: Record<string, string> = {};
+
+    if (!proNome.trim() || proNome.trim().length < 3) {
+      errs.nome = 'Informe seu nome completo (mínimo 3 caracteres).';
+    }
+    const cleanWhats = proWhatsapp.replace(/\D/g, '');
+    if (cleanWhats.length < 10) {
+      errs.whatsapp = 'Informe um WhatsApp válido com DDD (ex: 15 99999-9999).';
+    }
+    if (!proTitulo.trim()) {
+      errs.titulo = 'Informe sua função principal (ex: Eletricista, Pedreiro, Ajudante).';
+    }
+    if (proServicos.length === 0) {
+      errs.servicos = 'Adicione pelo menos 1 serviço que você realiza.';
+    }
+
+    setProErrors(errs);
+    if (Object.keys(errs).length > 0) return;
+
+    setProSubmitting(true);
+    try {
+      const result = StorageService.registerProfessional({
+        nome: proNome.trim(),
+        tituloProfissional: proTitulo.trim(),
+        categoriaId: proCategoriaId,
+        servicos: proServicos,
+        descricao:
+          proDescricao.trim() ||
+          `Profissional autônomo em ${selectedCity.nome} (${proBairroBase}) disponível para orçamentos e atendimento direto via WhatsApp.`,
+        bairrosAtendidos: proAtendeTodaCidade ? cityNeighborhoods : [proBairroBase],
+        bairroBase: proBairroBase,
+        whatsapp: proWhatsapp,
+        telefone: proWhatsapp,
+        cidadeId: selectedCity.id,
+        fotoUrl: DEFAULT_PRO_AVATAR,
+        status: 'ATIVO',
+        email: proEmail.trim() || undefined
+      });
+      setRegisteredPro(result);
+    } catch {
+      setProErrors({ form: 'Não foi possível concluir seu cadastro. Tente novamente.' });
+    } finally {
+      setProSubmitting(false);
+    }
+  };
+
+  const handleSubmitClient = (e: React.FormEvent) => {
+    e.preventDefault();
+    setCliError('');
+
+    if (!cliNome.trim() || cliNome.trim().length < 3) {
+      setCliError('Informe seu nome completo para concluir o cadastro.');
+      return;
+    }
+    const cleanWhats = cliWhatsapp.replace(/\D/g, '');
+    if (cleanWhats.length < 10) {
+      setCliError('Informe um número de WhatsApp válido com DDD (ex: 15 99999-8888).');
+      return;
+    }
+    const finalBairro = cliIsCustomBairro ? cliCustomBairro.trim() || 'Centro' : cliBairro;
+
+    setCliSubmitting(true);
+    try {
+      const created = StorageService.registerClient({
+        nome: cliNome.trim(),
+        email: cliEmail.trim() || undefined,
+        telefone: cleanWhats,
+        bairro: finalBairro,
+        cidadeId: selectedCity.id,
+        avatarUrl: DEFAULT_CLIENT_AVATAR
+      });
+      setRegisteredClient(created);
+    } catch {
+      setCliError('Não foi possível salvar seu cadastro. Tente novamente.');
+    } finally {
+      setCliSubmitting(false);
+    }
+  };
+
+  const scrollToSection = (id: string) => {
+    const el = document.getElementById(id);
+    el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const activeCities = cities.filter(c => c.ativo);
+
+  return (
+    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
+      {/* Clean 3-Zone Top Bar Contract */}
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
+          {/* Zone 1: Single-line Brand Wordmark */}
+          <button
+            type="button"
+            onClick={() => onEnterMarketplace('home')}
+            className="flex items-center gap-2 text-lg font-extrabold tracking-tight text-slate-900 whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Hourglass className="w-5 h-5 text-teal-700" />
+            <span>
+              Kairos <span className="text-teal-700">Serviços</span>
+            </span>
+          </button>
+
+          {/* Zone 2: 4 Concise Single-line Nav Links */}
+          <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-600">
+            <button
+              type="button"
+              onClick={() => switchAudience('profissional', false)}
+              className={`hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 cursor-pointer pb-0.5 ${
+                audience === 'profissional' ? 'text-slate-900 border-b-2 border-teal-700 font-semibold' : ''
+              }`}
+            >
+              Profissionais
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollToSection('etapas-lancamento')}
+              className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Como Funciona
+            </button>
+            <button
+              type="button"
+              onClick={() => switchAudience('cliente', false)}
+              className={`hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 cursor-pointer pb-0.5 ${
+                audience === 'cliente' ? 'text-slate-900 border-b-2 border-teal-700 font-semibold' : ''
+              }`}
+            >
+              Clientes
+            </button>
+            <button
+              type="button"
+              onClick={() => onEnterMarketplace('home')}
+              className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Abrir Portal
+            </button>
+          </nav>
+
+          {/* Zone 3: Single Primary Action */}
+          <div className="shrink-0">
+            <button
+              id="btn-lp-top-cta"
+              type="button"
+              onClick={() => scrollToSection('formulario-cadastro')}
+              className="px-4 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Fazer Cadastro
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="flex-1">
+        {/* SECTION 1: HERO SPLIT (PROPOSITION) */}
+        <section id="captacao-hero" className="bg-white border-b border-slate-200">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 lg:py-16">
+            {/* Audience Phase Segmented Switcher */}
+            <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
+              <div
+                role="tablist"
+                aria-label="Escolha o perfil de cadastro"
+                className="inline-flex items-center p-1 bg-slate-100 rounded-xl border border-slate-200"
+              >
+                <button
+                  id="tab-lp-profissional"
+                  role="tab"
+                  aria-selected={audience === 'profissional'}
+                  type="button"
+                  onClick={() => switchAudience('profissional')}
+                  className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    audience === 'profissional'
+                      ? 'bg-slate-900 text-white shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Fase 1 · Sou Profissional
+                </button>
+                <button
+                  id="tab-lp-cliente"
+                  role="tab"
+                  aria-selected={audience === 'cliente'}
+                  type="button"
+                  onClick={() => switchAudience('cliente')}
+                  className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    audience === 'cliente'
+                      ? 'bg-teal-700 text-white shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Fase 2 · Sou Cliente
+                </button>
+              </div>
+
+              {activeCities.length > 1 && (
+                <div className="flex items-center gap-2 text-xs text-slate-500">
+                  <label htmlFor="lp-city-select" className="font-medium text-slate-600">
+                    Cidade de atuação:
+                  </label>
+                  <select
+                    id="lp-city-select"
+                    value={selectedCity.id}
+                    onChange={(e) => {
+                      const found = activeCities.find(c => c.id === e.target.value);
+                      if (found) onChangeCity(found);
+                    }}
+                    className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-800 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-teal-600"
+                  >
+                    {activeCities.map(c => (
+                      <option key={c.id} value={c.id}>
+                        {c.nome} / {c.estado}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+            </div>
+
+            {/* 2-Column Stretched Hero Grid */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
+              {/* Left Copy Column */}
+              <div className="lg:col-span-6 flex flex-col justify-between py-2 space-y-6">
+                <div className="space-y-5">
+                  {/* Unboxed editorial metadata line */}
+                  <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-slate-500">
+                    <span className="text-teal-700 font-semibold">
+                      {audience === 'profissional'
+                        ? 'Captação prioritária de prestadores'
+                        : 'Cadastro gratuito para moradores'}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span>{selectedCity.nome} e Região</span>
+                    <span aria-hidden="true">·</span>
+                    <span>
+                      {audience === 'profissional' ? 'Zero comissão sobre serviços' : 'Contato direto no WhatsApp'}
+                    </span>
+                  </div>
+
+                  {/* Balanced Display Headline */}
+                  <h1 className="text-[clamp(2.25rem,4vw,3.5rem)] font-extrabold tracking-tight leading-[1.08] text-slate-900 text-balance">
+                    {audience === 'profissional'
+                      ? `Receba pedidos de serviço direto no seu WhatsApp em ${selectedCity.nome}.`
+                      : `Encontre profissionais verificados no seu bairro sem pagar taxas.`}
+                  </h1>
+
+                  {/* Concrete Value Proposition */}
+                  <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-xl">
+                    {audience === 'profissional'
+                      ? 'Estamos montando primeiro a rede de profissionais fundadores por bairro antes de abrir a divulgação para os moradores. Cadastre seu perfil hoje, apareça no topo das buscas e negocie 100% direto com o cliente.'
+                      : 'Cadastre sua conta gratuita para salvar seu bairro, solicitar orçamentos em um clique e falar direto pelo WhatsApp com eletricistas, pedreiros, ajudantes, diaristas e especialistas da sua região.'}
+                  </p>
+                </div>
+
+                {/* Single Primary CTA + Quiet Secondary Share Utility */}
+                <div className="space-y-4 pt-2">
+                  <div className="flex flex-wrap items-center gap-4">
+                    <button
+                      id="btn-lp-hero-primary"
+                      type="button"
+                      onClick={() => scrollToSection('formulario-cadastro')}
+                      className={`inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl text-sm font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                        audience === 'profissional'
+                          ? 'bg-amber-500 hover:bg-amber-600 text-slate-950'
+                          : 'bg-teal-700 hover:bg-teal-800 text-white'
+                      }`}
+                    >
+                      <span>
+                        {audience === 'profissional'
+                          ? 'Cadastrar meu perfil profissional'
+                          : 'Criar meu cadastro gratuito'}
+                      </span>
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleCopyShareLink(audience)}
+                      className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-700 hover:text-teal-700 transition-colors cursor-pointer py-2"
+                    >
+                      {copiedLinkType === audience ? (
+                        <>
+                          <Check className="w-4 h-4 text-emerald-600" />
+                          <span className="text-emerald-700">Link de divulgação copiado</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-4 h-4" />
+                          <span>Copiar link desta página</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+
+                  {/* Quiet inline trust note */}
+                  <p className="text-xs text-slate-500">
+                    {audience === 'profissional'
+                      ? 'Cadastro 100% grátis · 5 créditos de teste (5 telefones de clientes) · Depois recarregue só se quiser continuar'
+                      : 'Cadastro em 1 minuto · Sem intermediários financeiros · Avaliação real de vizinhos'}
+                  </p>
+                </div>
+              </div>
+
+              {/* Right Full-Height Editorial Photography Column */}
+              <div className="lg:col-span-6">
+                <div className="relative w-full min-h-[320px] lg:h-full rounded-2xl overflow-hidden bg-slate-900 border border-slate-200">
+                  {!heroImgFailed ? (
+                    <img
+                      src={audience === 'profissional' ? heroProImg : heroClientImg}
+                      alt={
+                        audience === 'profissional'
+                          ? 'Profissional autônomo realizando manutenção elétrica residencial'
+                          : 'Moradora satisfeita em residência após contratação de serviço local'
+                      }
+                      referrerPolicy="no-referrer"
+                      onError={() => setHeroImgFailed(true)}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <div className="w-full h-full min-h-[320px] bg-gradient-to-br from-slate-900 via-teal-900 to-slate-800 flex flex-col items-center justify-center p-8 text-center text-white">
+                      <Hourglass className="w-10 h-10 text-amber-400 mb-3" />
+                      <p className="font-bold text-base">Kairos Serviços · {selectedCity.nome}</p>
+                      <p className="text-xs text-slate-300 mt-1">Conexão direta entre profissionais e moradores</p>
+                    </div>
+                  )}
+
+                  {/* Measured Contrast Scrim */}
+                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/20 to-transparent" />
+
+                  {/* Clean Bottom Editorial Caption */}
+                  <div className="absolute bottom-0 inset-x-0 p-6 text-white">
+                    <p className="text-xs text-amber-300 font-semibold">
+                      {audience === 'profissional'
+                        ? `Fase 1 · Profissionais Fundadores em ${selectedCity.nome}`
+                        : `Fase 2 · Moradores e Empresas em ${selectedCity.nome}`}
+                    </p>
+                    <p className="text-sm sm:text-base font-semibold text-white mt-1 max-w-md leading-snug">
+                      {audience === 'profissional'
+                        ? 'Eletricistas, pedreiros, ajudantes, diaristas, encanadores e técnicos prontos para atender no bairro.'
+                        : 'Orçamentos rápidos direto no WhatsApp com profissionais avaliados perto da sua casa.'}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Full-Width 4-Column Quantitative Proof & Launch Strip */}
+            <div className="mt-12 pt-8 border-t border-slate-200 grid grid-cols-2 lg:grid-cols-4 gap-6 sm:gap-8">
+              <div>
+                <p className="text-2xl sm:text-3xl font-extrabold text-slate-900 tabular-nums">
+                  {professionalsCount}+
+                </p>
+                <p className="text-xs sm:text-sm text-slate-600 mt-1">
+                  Profissionais ativos na rede local
+                </p>
+              </div>
+              <div>
+                <p className="text-2xl sm:text-3xl font-extrabold text-slate-900 tabular-nums">
+                  {categories.length}
+                </p>
+                <p className="text-xs sm:text-sm text-slate-600 mt-1">
+                  Categorias de obra, casa, carga e diárias
+                </p>
+              </div>
+              <div>
+                <p className="text-2xl sm:text-3xl font-extrabold text-teal-700 tabular-nums">
+                  R$ 9,99
+                </p>
+                <p className="text-xs sm:text-sm text-slate-600 mt-1">
+                  Pacote com 10 contatos via PIX (0% comissão)
+                </p>
+              </div>
+              <div>
+                <p className="text-2xl sm:text-3xl font-extrabold text-slate-900 tabular-nums">
+                  100%
+                </p>
+                <p className="text-xs sm:text-sm text-slate-600 mt-1">
+                  Gratuito para clientes pedirem orçamentos
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* SECTION 2: ASYMMETRIC BENTO STRATEGY & MECHANISM */}
+        <section id="etapas-lancamento" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 lg:py-20 space-y-10">
+          <div className="max-w-2xl space-y-3">
+            <p className="text-xs font-semibold text-teal-700">
+              Estratégia de lançamento em 2 fases · {selectedCity.nome}
+            </p>
+            <h2 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-slate-900 text-balance">
+              Primeiro os melhores profissionais, depois os clientes do bairro.
+            </h2>
+            <p className="text-base text-slate-600 leading-relaxed">
+              Um marketplace local só funciona quando o cliente encontra quem resolva o problema no mesmo dia. Por isso abrimos primeiro as vagas para prestadores de serviço.
+            </p>
+          </div>
+
+          {/* Asymmetric Bento Grid (col-span-2 + col-span-1) */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            {/* 01: Marquee Pro-First Card */}
+            <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-7 sm:p-8 flex flex-col justify-between space-y-6">
+              <div className="space-y-3">
+                <h3 className="text-xl font-bold text-slate-900">
+                  01. Vantagem de entrar agora na Fase 1 (Profissionais)
+                </h3>
+                <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-2xl">
+                  Quem se cadastra agora na abertura da plataforma em {selectedCity.nome} entra 100% de graça com perfil ativo e ganha 5 créditos de teste (5 contatos de clientes) para conversar, testar a plataforma e fechar os primeiros serviços antes de começar a pagar por créditos.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 pt-6 border-t border-slate-100 text-sm">
+                <div>
+                  <p className="font-bold text-slate-900">Agenda no seu controle</p>
+                  <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                    Ative o botão Disponível Agora quando estiver livre para serviços imediatos.
+                  </p>
+                </div>
+                <div>
+                  <p className="font-bold text-slate-900">Bairros que você escolhe</p>
+                  <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                    Atenda a cidade inteira ou apenas os bairros mais perto da sua casa.
+                  </p>
+                </div>
+                <div>
+                  <p className="font-bold text-slate-900">WhatsApp sem intermediários</p>
+                  <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                    Você negocia preço, material e prazo direto com o cliente no seu celular.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* 02: Dark Contrast Transparent Model Card */}
+            <div className="bg-slate-900 text-white rounded-2xl p-7 sm:p-8 flex flex-col justify-between space-y-6">
+              <div className="space-y-3">
+                <h3 className="text-xl font-bold text-white tracking-wide">
+                  02. Modelo justo sem mensalidade
+                </h3>
+                <p className="text-sm text-slate-300 leading-relaxed">
+                  Você não paga porcentagem sobre o serviço fechado. Todo o valor combinado com o cliente fica 100% com você.
+                </p>
+              </div>
+
+              <div className="pt-6 border-t border-slate-800 space-y-2">
+                <p className="text-3xl font-extrabold text-amber-400 tabular-nums">
+                  R$ 0,99
+                </p>
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  Custo médio por contato liberado no pacote de R$ 9,99 com 10 oportunidades via PIX na tela.
+                </p>
+              </div>
+            </div>
+
+            {/* 03: Editorial Media Card — Trades Coverage */}
+            <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden flex flex-col">
+              <div className="aspect-video w-full bg-slate-900 overflow-hidden">
+                {!tradesImgFailed ? (
+                  <img
+                    src={tradesShowcaseImg}
+                    alt="Ferramentas de trabalho organizadas sobre bancada de madeira"
+                    referrerPolicy="no-referrer"
+                    onError={() => setTradesImgFailed(true)}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <div className="w-full h-full bg-slate-800 flex items-center justify-center text-slate-300 text-xs font-medium">
+                    Especialidades Profissionais
+                  </div>
+                )}
+              </div>
+              <div className="p-6 flex-1 flex flex-col justify-between space-y-3">
+                <h3 className="text-lg font-bold text-slate-900">
+                  03. Profissões em aberto
+                </h3>
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  {categories.map(c => c.nome).join(' · ')}
+                </p>
+              </div>
+            </div>
+
+            {/* 04: Phase 2 Clients Card */}
+            <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-7 sm:p-8 flex flex-col justify-between space-y-6">
+              <div className="space-y-3">
+                <h3 className="text-xl font-bold text-slate-900">
+                  04. Fase 2: Captação de Clientes e Moradores
+                </h3>
+                <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-2xl">
+                  Com a rede de prestadores estruturada em {selectedCity.nome}, moradores se cadastram gratuitamente para publicar pedidos de serviço, filtrar especialistas por distância real e contratar com segurança.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-4 pt-6 border-t border-slate-100">
+                <div className="text-xs sm:text-sm text-slate-600">
+                  Precisa contratar um serviço em {selectedCity.nome}? O cadastro de cliente já está liberado.
+                </div>
+                <button
+                  type="button"
+                  onClick={() => switchAudience('cliente', true)}
+                  className="inline-flex items-center gap-1.5 text-sm font-bold text-teal-700 hover:text-teal-800 cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <span>Ir para o cadastro de cliente</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* SECTION 3: INTERACTIVE LEAD CAPTURE FORM (CONVERSION / ACTION) */}
+        <section id="formulario-cadastro" className="bg-white border-t border-slate-200 py-14 lg:py-20">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
+              {/* Left Context + Campaign Share Kit */}
+              <div className="lg:col-span-5 space-y-8">
+                <div className="space-y-3">
+                  <p className="text-xs font-semibold text-teal-700">
+                    {audience === 'profissional' ? 'Cadastro Fase 1 · Profissionais' : 'Cadastro Fase 2 · Clientes'}
+                  </p>
+                  <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 text-balance">
+                    {audience === 'profissional'
+                      ? 'Garanta seu perfil profissional ativo hoje mesmo.'
+                      : 'Crie sua conta gratuita para pedir orçamentos.'}
+                  </h2>
+                  <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
+                    {audience === 'profissional'
+                      ? 'Preencha seus dados de atuação abaixo. Assim que concluir, seu perfil já aparece no catálogo e no painel de oportunidades.'
+                      : 'Seus dados ficam salvos para agilizar pedidos de serviço e encontrar prestadores próximos ao seu bairro.'}
+                  </p>
+                </div>
+
+                {/* Plain Editorial Checklist */}
+                <div className="space-y-3 pt-4 border-t border-slate-200 text-sm text-slate-700">
+                  <div className="flex items-start gap-3">
+                    <span className="font-bold text-teal-700 tabular-nums">1.</span>
+                    <span>Cadastro rápido sem burocracia ou aprovação demorada.</span>
+                  </div>
+                  <div className="flex items-start gap-3">
+                    <span className="font-bold text-teal-700 tabular-nums">2.</span>
+                    <span>
+                      {audience === 'profissional'
+                        ? 'Seu WhatsApp fica protegido e pronto para receber clientes interessados.'
+                        : 'Seu WhatsApp só é compartilhado com os profissionais que você autorizar.'}
+                    </span>
+                  </div>
+                  <div className="flex items-start gap-3">
+                    <span className="font-bold text-teal-700 tabular-nums">3.</span>
+                    <span>
+                      {audience === 'profissional'
+                        ? 'Acesso imediato ao Painel Profissional com 5 créditos de teste (5 telefones de clientes).'
+                        : 'Acompanhe propostas, compare valores e avalie o atendimento.'}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Direct Campaign Links for Sharing */}
+                <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                  <h3 className="text-sm font-bold text-slate-900">
+                    Links diretos para divulgação em WhatsApp e anúncios
+                  </h3>
+                  <p className="text-xs text-slate-600 leading-relaxed">
+                    Use o link da Fase 1 para captar profissionais primeiro e o link da Fase 2 quando abrir para clientes.
+                  </p>
+
+                  <div className="space-y-2 pt-1">
+                    <div className="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-xl border border-slate-200">
+                      <span className="text-xs font-semibold text-slate-800 truncate">
+                        Fase 1 · Link para Profissionais
+                      </span>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => handleCopyShareLink('profissional')}
+                          className="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1"
+                        >
+                          {copiedLinkType === 'profissional' ? (
+                            <>
+                              <Check className="w-3.5 h-3.5 text-emerald-400" />
+                              <span>Copiado</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="w-3.5 h-3.5" />
+                              <span>Copiar</span>
+                            </>
+                          )}
+                        </button>
+                        <a
+                          href={buildWhatsAppInviteUrl('profissional')}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="p-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white transition-colors"
+                          title="Enviar link de profissionais no WhatsApp"
+                        >
+                          <Share2 className="w-3.5 h-3.5" />
+                        </a>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-xl border border-slate-200">
+                      <span className="text-xs font-semibold text-slate-800 truncate">
+                        Fase 2 · Link para Clientes
+                      </span>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => handleCopyShareLink('cliente')}
+                          className="px-2.5 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1"
+                        >
+                          {copiedLinkType === 'cliente' ? (
+                            <>
+                              <Check className="w-3.5 h-3.5 text-emerald-300" />
+                              <span>Copiado</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="w-3.5 h-3.5" />
+                              <span>Copiar</span>
+                            </>
+                          )}
+                        </button>
+                        <a
+                          href={buildWhatsAppInviteUrl('cliente')}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="p-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white transition-colors"
+                          title="Enviar link de clientes no WhatsApp"
+                        >
+                          <Share2 className="w-3.5 h-3.5" />
+                        </a>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Right Inline Registration Form Card */}
+              <div className="lg:col-span-7 bg-slate-50 rounded-2xl border border-slate-200 p-6 sm:p-8">
+                {/* Form Track Switcher */}
+                <div className="grid grid-cols-2 gap-2 p-1 bg-white rounded-xl border border-slate-200 mb-6">
+                  <button
+                    type="button"
+                    onClick={() => switchAudience('profissional')}
+                    className={`py-2.5 px-3 rounded-lg text-xs sm:text-sm font-bold transition-colors flex items-center justify-center gap-2 cursor-pointer ${
+                      audience === 'profissional'
+                        ? 'bg-slate-900 text-white'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <Briefcase className="w-4 h-4" />
+                    <span>Sou Profissional</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => switchAudience('cliente')}
+                    className={`py-2.5 px-3 rounded-lg text-xs sm:text-sm font-bold transition-colors flex items-center justify-center gap-2 cursor-pointer ${
+                      audience === 'cliente'
+                        ? 'bg-teal-700 text-white'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <UserIcon className="w-4 h-4" />
+                    <span>Sou Cliente</span>
+                  </button>
+                </div>
+
+                {/* PROFESSIONAL CAPTURE FORM */}
+                {audience === 'profissional' && (
+                  <>
+                    {registeredPro ? (
+                      <div className="py-8 text-center space-y-5">
+                        <div className="w-14 h-14 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto">
+                          <CheckCircle2 className="w-8 h-8" />
+                        </div>
+                        <div className="space-y-2 max-w-md mx-auto">
+                          <h3 className="text-2xl font-extrabold text-slate-900">
+                            Cadastro confirmado, {registeredPro.professional.nome}!
+                          </h3>
+                          <p className="text-sm text-slate-600 leading-relaxed">
+                            Seu perfil de <strong>{registeredPro.professional.tituloProfissional}</strong> já está ativo em{' '}
+                            <strong>{selectedCity.nome} ({registeredPro.professional.bairroBase})</strong> com{' '}
+                            <strong>{registeredPro.professional.oportunidadesDisponiveis ?? 5} créditos de teste liberados</strong>.
+                          </p>
+                        </div>
+
+                        <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+                          <button
+                            id="btn-lp-pro-go-dashboard"
+                            type="button"
+                            onClick={() =>
+                              onProfessionalRegistered(registeredPro.professional, registeredPro.user)
+                            }
+                            className="w-full sm:w-auto px-6 py-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-sm font-bold transition-colors cursor-pointer inline-flex items-center justify-center gap-2"
+                          >
+                            <span>Acessar Meu Painel Profissional</span>
+                            <ArrowRight className="w-4 h-4" />
+                          </button>
+
+                          <a
+                            href={buildWhatsAppInviteUrl('profissional')}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="w-full sm:w-auto px-5 py-3 rounded-xl bg-white border border-slate-300 hover:bg-slate-100 text-slate-800 text-sm font-semibold transition-colors inline-flex items-center justify-center gap-2"
+                          >
+                            <MessageCircle className="w-4 h-4 text-emerald-600" />
+                            <span>Indicar outro profissional</span>
+                          </a>
+                        </div>
+                      </div>
+                    ) : (
+                      <form onSubmit={handleSubmitProfessional} className="space-y-5" noValidate>
+                        {proErrors.form && (
+                          <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">
+                            {proErrors.form}
+                          </div>
+                        )}
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          <div>
+                            <label htmlFor="lp-pro-nome" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                              Nome completo *
+                            </label>
+                            <input
+                              id="lp-pro-nome"
+                              type="text"
+                              value={proNome}
+                              onChange={(e) => setProNome(e.target.value)}
+                              placeholder="Ex: Marcos Antônio Silva"
+                              className={`w-full px-3.5 py-2.5 rounded-xl border bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-600 ${
+                                proErrors.nome ? 'border-rose-400' : 'border-slate-300'
+                              }`}
+                            />
+                            {proErrors.nome && <p className="text-xs text-rose-600 mt-1">{proErrors.nome}</p>}
+                          </div>
+
+                          <div>
+                            <label htmlFor="lp-pro-whatsapp" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                              WhatsApp com DDD *
+                            </label>
+                            <input
+                              id="lp-pro-whatsapp"
+                              type="tel"
+                              value={proWhatsapp}
+                              onChange={(e) => setProWhatsapp(formatPhone(e.target.value))}
+                              placeholder="(15) 99999-9999"
+                              maxLength={15}
+                              className={`w-full px-3.5 py-2.5 rounded-xl border bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-600 ${
+                                proErrors.whatsapp ? 'border-rose-400' : 'border-slate-300'
+                              }`}
+                            />
+                            {proErrors.whatsapp && <p className="text-xs text-rose-600 mt-1">{proErrors.whatsapp}</p>}
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          <div>
+                            <label htmlFor="lp-pro-categoria" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                              Categoria principal *
+                            </label>
+                            <select
+                              id="lp-pro-categoria"
+                              value={proCategoriaId}
+                              onChange={(e) => handleProCategoryChange(e.target.value)}
+                              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-600"
+                            >
+                              {categories.map(c => (
+                                <option key={c.id} value={c.id}>
+                                  {c.nome}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+
+                          <div>
+                            <label htmlFor="lp-pro-titulo" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                              Sua especialidade / título *
+                            </label>
+                            <input
+                              id="lp-pro-titulo"
+                              type="text"
+                              value={proTitulo}
+                              onChange={(e) => setProTitulo(e.target.value)}
+                              placeholder="Ex: Pedreiro, Eletricista, Ajudante"
+                              className={`w-full px-3.5 py-2.5 rounded-xl border bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-600 ${
+                                proErrors.titulo ? 'border-rose-400' : 'border-slate-300'
+                              }`}
+                            />
+                            {proErrors.titulo && <p className="text-xs text-rose-600 mt-1">{proErrors.titulo}</p>}
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
+                          <div>
+                            <label htmlFor="lp-pro-bairro" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                              Bairro base em {selectedCity.nome} *
+                            </label>
+                            <select
+                              id="lp-pro-bairro"
+                              value={proBairroBase}
+                              onChange={(e) => setProBairroBase(e.target.value)}
+                              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-600"
+                            >
+                              {cityNeighborhoods.map(b => (
+                                <option key={b} value={b}>
+                                  {b}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+
+                          <label className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={proAtendeTodaCidade}
+                              onChange={(e) => setProAtendeTodaCidade(e.target.checked)}
+                              className="w-4 h-4 rounded text-teal-700 focus:ring-teal-600"
+                            />
+                            <span className="text-xs font-medium text-slate-700">
+                              Atendo em toda a cidade de {selectedCity.nome}
+                            </span>
+                          </label>
+                        </div>
+
+                        {/* Services Offered */}
+                        <div className="space-y-2.5">
+                          <label className="block text-xs font-semibold text-slate-700">
+                            Serviços que você realiza ({proServicos.length}) *
+                          </label>
+
+                          {categorySuggestions.length > 0 && (
+                            <div className="flex flex-wrap gap-1.5">
+                              {categorySuggestions.map(sug => {
+                                const selected = proServicos.includes(sug);
+                                return (
+                                  <button
+                                    key={sug}
+                                    type="button"
+                                    onClick={() =>
+                                      selected ? handleRemoveProService(sug) : handleAddProService(sug)
+                                    }
+                                    className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
+                                      selected
+                                        ? 'bg-teal-700 text-white border-teal-700'
+                                        : 'bg-white text-slate-700 border-slate-300 hover:border-teal-600'
+                                    }`}
+                                  >
+                                    {selected ? `✓ ${sug}` : `+ ${sug}`}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+
+                          <div className="flex gap-2">
+                            <input
+                              type="text"
+                              value={proNovoServico}
+                              onChange={(e) => setProNovoServico(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  handleAddProService(proNovoServico);
+                                }
+                              }}
+                              placeholder="Adicionar outro serviço específico..."
+                              className="flex-1 px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-600"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => handleAddProService(proNovoServico)}
+                              className="px-3.5 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-100 text-slate-800 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                            >
+                              <Plus className="w-3.5 h-3.5" />
+                              <span>Adicionar</span>
+                            </button>
+                          </div>
+
+                          {proServicos.length > 0 && (
+                            <div className="flex flex-wrap gap-1.5 pt-1">
+                              {proServicos.map(srv => (
+                                <span
+                                  key={srv}
+                                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-xs font-medium text-slate-800"
+                                >
+                                  <span>{srv}</span>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRemoveProService(srv)}
+                                    aria-label={`Remover ${srv}`}
+                                    className="text-slate-400 hover:text-rose-600 cursor-pointer"
+                                  >
+                                    <X className="w-3 h-3" />
+                                  </button>
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                          {proErrors.servicos && <p className="text-xs text-rose-600">{proErrors.servicos}</p>}
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          <div>
+                            <label htmlFor="lp-pro-email" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                              E-mail (opcional)
+                            </label>
+                            <input
+                              id="lp-pro-email"
+                              type="email"
+                              value={proEmail}
+                              onChange={(e) => setProEmail(e.target.value)}
+                              placeholder="seuemail@exemplo.com"
+                              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-600"
+                            />
+                          </div>
+
+                          <div>
+                            <label htmlFor="lp-pro-bio" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                              Experiência / resumo (opcional)
+                            </label>
+                            <input
+                              id="lp-pro-bio"
+                              type="text"
+                              value={proDescricao}
+                              onChange={(e) => setProDescricao(e.target.value)}
+                              placeholder="Ex: 8 anos de experiência, atendo emergências"
+                              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-600"
+                            />
+                          </div>
+                        </div>
+
+                        <button
+                          id="btn-lp-submit-pro"
+                          type="submit"
+                          disabled={proSubmitting}
+                          className="w-full py-3.5 px-6 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-sm transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                        >
+                          <span>
+                            {proSubmitting ? 'Criando perfil...' : 'Concluir Cadastro de Profissional'}
+                          </span>
+                          <ArrowRight className="w-4 h-4" />
+                        </button>
+                      </form>
+                    )}
+                  </>
+                )}
+
+                {/* CLIENT CAPTURE FORM */}
+                {audience === 'cliente' && (
+                  <>
+                    {registeredClient ? (
+                      <div className="py-8 text-center space-y-5">
+                        <div className="w-14 h-14 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto">
+                          <CheckCircle2 className="w-8 h-8" />
+                        </div>
+                        <div className="space-y-2 max-w-md mx-auto">
+                          <h3 className="text-2xl font-extrabold text-slate-900">
+                            Bem-vindo(a), {registeredClient.nome}!
+                          </h3>
+                          <p className="text-sm text-slate-600 leading-relaxed">
+                            Sua conta gratuita está pronta em{' '}
+                            <strong>
+                              {selectedCity.nome} ({registeredClient.bairro})
+                            </strong>
+                            . Você já pode solicitar orçamentos ou falar direto com profissionais da sua região.
+                          </p>
+                        </div>
+
+                        <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+                          <button
+                            id="btn-lp-client-new-request"
+                            type="button"
+                            onClick={() =>
+                              onClientRegistered(
+                                registeredClient,
+                                true,
+                                cliCategoriaInteresse || undefined
+                              )
+                            }
+                            className="w-full sm:w-auto px-6 py-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-sm font-bold transition-colors cursor-pointer inline-flex items-center justify-center gap-2"
+                          >
+                            <span>Pedir um Serviço Agora</span>
+                            <ArrowRight className="w-4 h-4" />
+                          </button>
+                          <button
+                            id="btn-lp-client-explore"
+                            type="button"
+                            onClick={() => onClientRegistered(registeredClient, false)}
+                            className="w-full sm:w-auto px-5 py-3 rounded-xl bg-white border border-slate-300 hover:bg-slate-100 text-slate-800 text-sm font-semibold transition-colors cursor-pointer"
+                          >
+                            Ver Profissionais
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <form onSubmit={handleSubmitClient} className="space-y-5" noValidate>
+                        {cliError && (
+                          <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">
+                            {cliError}
+                          </div>
+                        )}
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          <div>
+                            <label htmlFor="lp-cli-nome" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                              Nome completo *
+                            </label>
+                            <input
+                              id="lp-cli-nome"
+                              type="text"
+                              value={cliNome}
+                              onChange={(e) => setCliNome(e.target.value)}
+                              placeholder="Ex: Juliana Mendes"
+                              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-600"
+                            />
+                          </div>
+
+                          <div>
+                            <label htmlFor="lp-cli-whatsapp" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                              WhatsApp com DDD *
+                            </label>
+                            <input
+                              id="lp-cli-whatsapp"
+                              type="tel"
+                              value={cliWhatsapp}
+                              onChange={(e) => setCliWhatsapp(formatPhone(e.target.value))}
+                              placeholder="(15) 99999-8888"
+                              maxLength={15}
+                              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-600"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          <div>
+                            <label htmlFor="lp-cli-bairro" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                              Seu bairro em {selectedCity.nome} *
+                            </label>
+                            {!cliIsCustomBairro ? (
+                              <select
+                                id="lp-cli-bairro"
+                                value={cliBairro}
+                                onChange={(e) => {
+                                  if (e.target.value === '__custom__') {
+                                    setCliIsCustomBairro(true);
+                                  } else {
+                                    setCliBairro(e.target.value);
+                                  }
+                                }}
+                                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-600"
+                              >
+                                {cityNeighborhoods.map(b => (
+                                  <option key={b} value={b}>
+                                    {b}
+                                  </option>
+                                ))}
+                                <option value="__custom__">+ Outro bairro</option>
+                              </select>
+                            ) : (
+                              <div className="flex gap-2">
+                                <input
+                                  type="text"
+                                  value={cliCustomBairro}
+                                  onChange={(e) => setCliCustomBairro(e.target.value)}
+                                  placeholder="Digite seu bairro"
+                                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-600"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => setCliIsCustomBairro(false)}
+                                  className="px-2.5 text-xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer"
+                                >
+                                  Voltar
+                                </button>
+                              </div>
+                            )}
+                          </div>
+
+                          <div>
+                            <label htmlFor="lp-cli-email" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                              E-mail (opcional)
+                            </label>
+                            <input
+                              id="lp-cli-email"
+                              type="email"
+                              value={cliEmail}
+                              onChange={(e) => setCliEmail(e.target.value)}
+                              placeholder="seuemail@exemplo.com"
+                              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-600"
+                            />
+                          </div>
+                        </div>
+
+                        <div>
+                          <label htmlFor="lp-cli-interesse" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                            Qual serviço você costuma ou pretende precisar? (opcional)
+                          </label>
+                          <select
+                            id="lp-cli-interesse"
+                            value={cliCategoriaInteresse}
+                            onChange={(e) => setCliCategoriaInteresse(e.target.value)}
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-600"
+                          >
+                            <option value="">Selecione apenas se desejar</option>
+                            {categories.map(c => (
+                              <option key={c.id} value={c.id}>
+                                {c.nome}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <button
+                          id="btn-lp-submit-client"
+                          type="submit"
+                          disabled={cliSubmitting}
+                          className="w-full py-3.5 px-6 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-sm transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                        >
+                          <span>
+                            {cliSubmitting ? 'Cadastrando...' : 'Concluir Cadastro Gratuito de Cliente'}
+                          </span>
+                          <ArrowRight className="w-4 h-4" />
+                        </button>
+                      </form>
+                    )}
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      {/* Quiet Footer */}
+      <footer className="bg-slate-900 text-slate-400 border-t border-slate-800 py-8 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
+          <div className="flex items-center gap-2 text-white font-bold">
+            <Hourglass className="w-4 h-4 text-amber-400" />
+            <span>Kairos Serviços</span>
+            <span className="text-slate-500 font-normal">
+              · {selectedCity.nome} / {selectedCity.estado}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-5">
+            <button
+              type="button"
+              onClick={() => onEnterMarketplace('home')}
+              className="hover:text-white transition-colors cursor-pointer"
+            >
+              Início do Portal
+            </button>
+            <button
+              type="button"
+              onClick={() => onEnterMarketplace('profissionais')}
+              className="hover:text-white transition-colors cursor-pointer"
+            >
+              Catálogo de Profissionais
+            </button>
+            <button
+              type="button"
+              onClick={() => onEnterMarketplace('empresas')}
+              className="hover:text-white transition-colors cursor-pointer"
+            >
+              Empresas & Lojas
+            </button>
+            <button
+              type="button"
+              onClick={() => onEnterMarketplace('home')}
+              className="inline-flex items-center gap-1 text-teal-400 hover:text-teal-300 font-semibold transition-colors cursor-pointer"
+            >
+              <span>Acessar Marketplace</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
+};

@@ -37,8 +37,6 @@ export const BusinessRegisterModal: React.FC<BusinessRegisterModalProps> = ({
   selectedCity,
   onSuccess
 }) => {
-  if (!isOpen) return null;
-
   const [step, setStep] = useState<'form' | 'payment' | 'done'>('form');
 
   // Form states
@@ -53,6 +51,7 @@ export const BusinessRegisterModal: React.FC<BusinessRegisterModalProps> = ({
   const [servicosStr, setServicosStr] = useState('');
   const [fotoUrl, setFotoUrl] = useState('');
   const [planoTaxa, setPlanoTaxa] = useState<'comercial' | 'carrossel'>('carrossel');
+  const [formError, setFormError] = useState('');
 
   // PIX states
   const [copiedKey, setCopiedKey] = useState(false);
@@ -74,13 +73,36 @@ export const BusinessRegisterModal: React.FC<BusinessRegisterModalProps> = ({
     { label: 'Pet Shop', url: 'https://images.unsplash.com/photo-1548767797-d8c844163c4c?w=600&auto=format&fit=crop&q=80' }
   ];
 
+  // Reset form state whenever modal opens
+  useEffect(() => {
+    if (isOpen) {
+      setStep('form');
+      setNome('');
+      setCategoriaId(categories[0]?.id || 'cat-comercio');
+      setBairro(selectedCity.bairros[0] || 'Campolim');
+      setEndereco('');
+      setWhatsapp('');
+      setTelefone('');
+      setHorarioAtendimento('Segunda a Sexta: 08h às 18h | Sábado: 08h às 13h');
+      setDescricao('');
+      setServicosStr('');
+      setFotoUrl('');
+      setPlanoTaxa('carrossel');
+      setFormError('');
+      setCopiedKey(false);
+      setCopiedPayload(false);
+      setIsProcessingPayment(false);
+      setRegisteredBusiness(null);
+    }
+  }, [isOpen, selectedCity, categories]);
+
   // Update PIX payload when switching to payment step or changing plan
   useEffect(() => {
-    if (step === 'payment') {
+    if (isOpen && step === 'payment') {
       const payload = generatePixPayload({
         chavePix: cpfChave,
         nomeRecebedor: 'FERNANDO BORGES',
-        cidade: 'SOROCABA',
+        cidade: selectedCity.nome.toUpperCase(),
         valor: valorTaxa,
         txid: `BIZ${Date.now().toString().slice(-6)}`
       });
@@ -90,7 +112,9 @@ export const BusinessRegisterModal: React.FC<BusinessRegisterModalProps> = ({
         setQrCodeUrl(url);
       });
     }
-  }, [step, valorTaxa, cpfChave]);
+  }, [isOpen, step, valorTaxa, cpfChave, selectedCity.nome]);
+
+  if (!isOpen) return null;
 
   const handleCopyKey = () => {
     navigator.clipboard.writeText(cpfChave);
@@ -106,12 +130,14 @@ export const BusinessRegisterModal: React.FC<BusinessRegisterModalProps> = ({
 
   const handleProceedToPayment = (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError('');
     if (!nome.trim()) {
-      alert('Por favor, informe o nome da sua empresa ou comércio.');
+      setFormError('Por favor, informe o nome da sua empresa ou comércio.');
       return;
     }
-    if (!whatsapp.trim()) {
-      alert('Por favor, informe o WhatsApp comercial para os clientes entrarem em contato.');
+    const cleanWhats = whatsapp.replace(/\D/g, '');
+    if (cleanWhats.length < 10) {
+      setFormError('Por favor, informe um WhatsApp comercial válido com DDD para os clientes entrarem em contato.');
       return;
     }
     setStep('payment');
@@ -131,7 +157,7 @@ export const BusinessRegisterModal: React.FC<BusinessRegisterModalProps> = ({
         categoriaId,
         cidadeId: selectedCity.id,
         bairro,
-        endereco: endereco.trim() || `Bairro ${bairro}, Sorocaba - SP`,
+        endereco: endereco.trim() || `Bairro ${bairro}, ${selectedCity.nome} - ${selectedCity.estado}`,
         telefone: telefone.trim() || whatsapp.trim(),
         whatsapp: whatsapp.replace(/\D/g, ''),
         descricao: descricao.trim() || `Comércio tradicional no bairro ${bairro}, com atendimento ágil e especializado.`,
@@ -165,11 +191,11 @@ export const BusinessRegisterModal: React.FC<BusinessRegisterModalProps> = ({
 
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/30 text-amber-200 text-xs font-bold mb-2 border border-amber-400/30">
             <Store className="w-3.5 h-3.5" />
-            <span>Divulgação Comercial de Sorocaba</span>
+            <span>Divulgação Comercial de {selectedCity.nome}</span>
           </div>
 
           <h2 className="text-xl sm:text-2xl font-black text-white">
-            Anuncie sua Empresa ou Loja em Sorocaba
+            Anuncie sua Empresa ou Loja em {selectedCity.nome}
           </h2>
           <p className="text-xs sm:text-sm text-amber-100/90 mt-1 max-w-lg">
             Apareça para milhares de moradores que buscam produtos e serviços perto de casa com contato direto no seu WhatsApp!
@@ -195,6 +221,12 @@ export const BusinessRegisterModal: React.FC<BusinessRegisterModalProps> = ({
         <div className="p-5 sm:p-6 overflow-y-auto space-y-6">
           {step === 'form' && (
             <form onSubmit={handleProceedToPayment} className="space-y-5">
+              {formError && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">
+                  {formError}
+                </div>
+              )}
+
               {/* Plan Choice with pricing */}
               <div>
                 <label className="block text-xs font-black text-slate-800 uppercase tracking-wider mb-2">
@@ -332,10 +364,10 @@ export const BusinessRegisterModal: React.FC<BusinessRegisterModalProps> = ({
                     </select>
                   </div>
 
-                  {/* Bairro em Sorocaba */}
+                  {/* Bairro na cidade selecionada */}
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Bairro em Sorocaba * (Filtro do Cliente)
+                      Bairro em {selectedCity.nome} * (Filtro do Cliente)
                     </label>
                     <select
                       value={bairro}
@@ -624,7 +656,7 @@ export const BusinessRegisterModal: React.FC<BusinessRegisterModalProps> = ({
                 Parabéns! Sua Empresa está Ativa no Portal!
               </h3>
               <p className="text-xs sm:text-sm text-slate-600 max-w-md mx-auto">
-                <strong>{registeredBusiness.nome}</strong> já está visível para os moradores de <strong>{registeredBusiness.bairro}</strong> e toda Sorocaba com botão direto para o seu WhatsApp!
+                <strong>{registeredBusiness.nome}</strong> já está visível para os moradores de <strong>{registeredBusiness.bairro}</strong> e toda {selectedCity.nome} com botão direto para o seu WhatsApp!
               </p>
 
               {registeredBusiness.patrocinada && (

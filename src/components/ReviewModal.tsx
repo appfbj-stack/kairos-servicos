@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Star, X, CheckCircle2, MessageSquare } from 'lucide-react';
 import { StorageService } from '../services/storage.ts';
 
@@ -25,13 +25,23 @@ export const ReviewModal: React.FC<ReviewModalProps> = ({
   requestId,
   onReviewSubmitted
 }) => {
-  if (!isOpen) return null;
-
   const [nota, setNota] = useState(5);
   const [hoverNota, setHoverNota] = useState(0);
   const [comentario, setComentario] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
+
+  useEffect(() => {
+    if (isOpen) {
+      setNota(5);
+      setHoverNota(0);
+      setComentario('');
+      setIsSubmitting(false);
+      setSuccess(false);
+    }
+  }, [isOpen, targetId, requestId]);
+
+  if (!isOpen) return null;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();

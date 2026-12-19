@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   X,
   Send,
@@ -22,6 +22,7 @@ interface ServiceRequestModalProps {
   targetProfessional?: Professional | null;
   initialCategory?: string;
   initialService?: string;
+  initialDescription?: string;
   initialUrgency?: 'baixa' | 'normal' | 'alta' | 'urgente';
   onSuccess: () => void;
 }
@@ -35,10 +36,15 @@ export const ServiceRequestModal: React.FC<ServiceRequestModalProps> = ({
   targetProfessional,
   initialCategory,
   initialService,
+  initialDescription = '',
   initialUrgency = 'normal',
   onSuccess
 }) => {
-  if (!isOpen) return null;
+  const availableBairros = selectedCity.bairrosPrincipais || selectedCity.bairros || ['Campolim'];
+  const defaultBairro =
+    activeUser.bairro && availableBairros.includes(activeUser.bairro)
+      ? activeUser.bairro
+      : availableBairros[0] || 'Campolim';
 
   const [categoriaId, setCategoriaId] = useState<string>(
     targetProfessional?.categoriaId || initialCategory || categories[0]?.id || 'cat-eletrica'
@@ -46,8 +52,8 @@ export const ServiceRequestModal: React.FC<ServiceRequestModalProps> = ({
   const [servico, setServico] = useState<string>(
     initialService || (targetProfessional ? targetProfessional.servicos[0] : '')
   );
-  const [descricao, setDescricao] = useState('');
-  const [bairro, setBairro] = useState(activeUser.bairro || 'Campolim');
+  const [descricao, setDescricao] = useState(initialDescription);
+  const [bairro, setBairro] = useState(defaultBairro);
   const [dataDesejada, setDataDesejada] = useState(
     new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().split('T')[0]
   );
@@ -57,6 +63,49 @@ export const ServiceRequestModal: React.FC<ServiceRequestModalProps> = ({
   const [clienteWhatsapp, setClienteWhatsapp] = useState(activeUser.telefone);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submittedSuccess, setSubmittedSuccess] = useState(false);
+
+  useEffect(() => {
+    if (isOpen) {
+      const nextCat =
+        targetProfessional?.categoriaId || initialCategory || categories[0]?.id || 'cat-eletrica';
+      const nextCatObj = categories.find(c => c.id === nextCat);
+      const nextService =
+        initialService ||
+        targetProfessional?.servicos[0] ||
+        nextCatObj?.servicosExemplos?.[0] ||
+        nextCatObj?.servicosPadrao?.[0] ||
+        '';
+      const cityBairros = selectedCity.bairrosPrincipais || selectedCity.bairros || ['Campolim'];
+      const nextBairro =
+        activeUser.bairro && cityBairros.includes(activeUser.bairro)
+          ? activeUser.bairro
+          : cityBairros[0] || 'Campolim';
+
+      setCategoriaId(nextCat);
+      setServico(nextService);
+      setDescricao(initialDescription || '');
+      setBairro(nextBairro);
+      setDataDesejada(new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().split('T')[0]);
+      setHorarioPreferencia('manha');
+      setUrgencia(initialUrgency || 'normal');
+      setClienteNome(activeUser.nome);
+      setClienteWhatsapp(activeUser.telefone);
+      setIsSubmitting(false);
+      setSubmittedSuccess(false);
+    }
+  }, [
+    isOpen,
+    targetProfessional,
+    initialCategory,
+    initialService,
+    initialDescription,
+    initialUrgency,
+    activeUser,
+    selectedCity,
+    categories
+  ]);
+
+  if (!isOpen) return null;
 
   const currentCategory = categories.find(c => c.id === categoriaId);
 
@@ -112,7 +161,7 @@ export const ServiceRequestModal: React.FC<ServiceRequestModalProps> = ({
             <h2 className="text-lg font-bold">
               {targetProfessional
                 ? `Solicitar Orçamento para ${targetProfessional.nome}`
-                : 'Pedir um Serviço em Sorocaba'}
+                : `Pedir um Serviço em ${selectedCity.nome}`}
             </h2>
             <p className="text-xs text-teal-100 mt-0.5">
               Receba propostas e compare orçamentos gratuitamente
@@ -133,7 +182,7 @@ export const ServiceRequestModal: React.FC<ServiceRequestModalProps> = ({
             </div>
             <h3 className="text-xl font-bold text-slate-900">Pedido Publicado com Sucesso!</h3>
             <p className="text-sm text-slate-600 max-w-md mx-auto">
-              Os profissionais qualificados de Sorocaba serão notificados e enviarão orçamentos diretamente para você.
+              Os profissionais qualificados de {selectedCity.nome} serão notificados e enviarão orçamentos diretamente para você.
             </p>
           </div>
         ) : (

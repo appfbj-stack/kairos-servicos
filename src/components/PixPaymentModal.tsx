@@ -31,8 +31,6 @@ export const PixPaymentModal: React.FC<PixPaymentModalProps> = ({
   onSuccess,
   pendingRequestIdToUnlock
 }) => {
-  if (!isOpen) return null;
-
   const [copiedKey, setCopiedKey] = useState(false);
   const [copiedPayload, setCopiedPayload] = useState(false);
   const [qrCodeUrl, setQrCodeUrl] = useState<string>('');
@@ -46,6 +44,13 @@ export const PixPaymentModal: React.FC<PixPaymentModalProps> = ({
   const cpfFormatado = '025.980.187-96';
 
   useEffect(() => {
+    if (!isOpen) return;
+
+    setCopiedKey(false);
+    setCopiedPayload(false);
+    setIsVerifying(false);
+    setSuccessPaid(false);
+
     const payload = generatePixPayload({
       chavePix: cpfChave,
       nomeRecebedor: 'FERNANDO BORGES',
@@ -58,7 +63,9 @@ export const PixPaymentModal: React.FC<PixPaymentModalProps> = ({
     generatePixQRCodeDataURL(payload).then((url) => {
       setQrCodeUrl(url);
     });
-  }, [cpfChave, valor]);
+  }, [isOpen, cpfChave, valor]);
+
+  if (!isOpen) return null;
 
   const handleCopyKey = () => {
     navigator.clipboard.writeText(cpfChave);

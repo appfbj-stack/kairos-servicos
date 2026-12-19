@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Briefcase,
   Power,
@@ -63,9 +63,21 @@ export const ProfessionalDashboardView: React.FC<ProfessionalDashboardViewProps>
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileSavedSuccess, setProfileSavedSuccess] = useState(false);
 
+  useEffect(() => {
+    setDisponivel(professional.disponivelAgora);
+    setTitulo(professional.tituloProfissional);
+    setDescricao(professional.descricao);
+    setServicosList(professional.servicos);
+  }, [professional.id, professional.disponivelAgora, professional.tituloProfissional, professional.descricao, professional.servicos]);
+
+  const formatLocalDate = (dateStr: string) => {
+    const safeDate = /^\d{4}-\d{2}-\d{2}$/.test(dateStr) ? `${dateStr}T12:00:00` : dateStr;
+    return new Date(safeDate).toLocaleDateString('pt-BR');
+  };
+
   const oportunidadesSaldo = typeof professional.oportunidadesDisponiveis === 'number'
     ? professional.oportunidadesDisponiveis
-    : 10;
+    : 5;
   const pedidosDesbloqueados = professional.pedidosDesbloqueadosIds || [];
 
   const handleToggleAvailability = () => {
@@ -224,19 +236,27 @@ export const ProfessionalDashboardView: React.FC<ProfessionalDashboardViewProps>
           <div>
             <div className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-300 bg-amber-400/10 px-3 py-0.5 rounded-full border border-amber-400/20 mb-2">
               <Coins className="w-3.5 h-3.5" />
-              <span>Plano por Oportunidades: R$ 9,99 = 10 Serviços Liberados</span>
+              <span>Teste Grátis: 5 Contatos Iniciais · Recarga de Créditos via PIX</span>
             </div>
-            <div className="flex items-baseline gap-3">
+            <div className="flex items-baseline gap-3 flex-wrap">
               <h3 className="text-2xl sm:text-3xl font-black text-white">
-                {oportunidadesSaldo} {oportunidadesSaldo === 1 ? 'Oportunidade Disponível' : 'Oportunidades Disponíveis'}
+                {oportunidadesSaldo} {oportunidadesSaldo === 1 ? 'Crédito Disponível' : 'Créditos Disponíveis'}
               </h3>
-              <span className={`text-xs font-extrabold px-2.5 py-0.5 rounded-full ${oportunidadesSaldo > 0 ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30' : 'bg-rose-500/20 text-rose-300 border border-rose-400/30'}`}>
-                {oportunidadesSaldo > 0 ? 'Saldo Ativo' : 'Recarga Necessária'}
+              <span className={`text-xs font-extrabold px-2.5 py-0.5 rounded-full ${oportunidadesSaldo > 0 ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30' : 'bg-rose-500/25 text-rose-200 border border-rose-400/40'}`}>
+                {oportunidadesSaldo > 0 ? 'Saldo Ativo' : 'Bloqueado · Recarga Necessária'}
               </span>
             </div>
             <p className="text-xs text-teal-100 max-w-2xl mt-1.5 leading-relaxed">
-              Cada oportunidade dá acesso ao WhatsApp e telefone completo do cliente para negociação direta.
-              <span className="font-bold text-amber-200"> Sem mensalidade cara e sem porcentagens sobre o seu serviço!</span>
+              {oportunidadesSaldo > 0 ? (
+                <>
+                  Cada crédito libera o telefone e WhatsApp de 1 cliente para você conversar e fechar o serviço.
+                  <span className="font-bold text-amber-200"> Quando seus 5 créditos de teste acabarem, novos contatos ficam bloqueados até recarregar.</span>
+                </>
+              ) : (
+                <span className="font-bold text-rose-200">
+                  Seus 5 créditos gratuitos de teste terminaram! A liberação de novos telefones de clientes e o botão direto de WhatsApp foram pausados. Recarregue seus créditos para continuar atendendo.
+                </span>
+              )}
             </p>
           </div>
         </div>
@@ -347,10 +367,20 @@ export const ProfessionalDashboardView: React.FC<ProfessionalDashboardViewProps>
                             className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${
                               req.urgencia === 'urgente'
                                 ? 'bg-rose-50 text-rose-700 border-rose-200'
-                                : 'bg-slate-100 text-slate-600 border-slate-200'
+                                : req.urgencia === 'alta'
+                                ? 'bg-amber-50 text-amber-700 border-amber-200'
+                                : req.urgencia === 'baixa'
+                                ? 'bg-slate-50 text-slate-500 border-slate-200'
+                                : 'bg-teal-50 text-teal-700 border-teal-200'
                             }`}
                           >
-                            {req.urgencia === 'urgente' ? 'Urgente' : 'Normal'}
+                            {req.urgencia === 'urgente'
+                              ? 'Urgente'
+                              : req.urgencia === 'alta'
+                              ? 'Alta'
+                              : req.urgencia === 'baixa'
+                              ? 'Baixa'
+                              : 'Normal'}
                           </span>
                         </div>
                       </div>
@@ -362,11 +392,11 @@ export const ProfessionalDashboardView: React.FC<ProfessionalDashboardViewProps>
                       <div className="grid grid-cols-2 gap-2 text-xs text-slate-600 mb-3">
                         <span className="flex items-center gap-1">
                           <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                          <span>{req.bairro}, Sorocaba</span>
+                          <span>{req.bairro}</span>
                         </span>
                         <span className="flex items-center gap-1">
                           <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                          <span>{new Date(req.dataDesejada).toLocaleDateString('pt-BR')} ({req.horarioPreferencia})</span>
+                          <span>{formatLocalDate(req.dataDesejada)} ({req.horarioPreferencia})</span>
                         </span>
                       </div>
 

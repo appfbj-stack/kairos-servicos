@@ -8,6 +8,7 @@ interface FooterProps {
   onOpenNewRequest: () => void;
   onOpenRegisterPro?: () => void;
   onOpenRegisterClient?: () => void;
+  onOpenLandingPage?: (audience?: 'profissional' | 'cliente') => void;
 }
 
 export const Footer: React.FC<FooterProps> = ({
@@ -15,7 +16,8 @@ export const Footer: React.FC<FooterProps> = ({
   onSelectCategory,
   onOpenNewRequest,
   onOpenRegisterPro,
-  onOpenRegisterClient
+  onOpenRegisterClient,
+  onOpenLandingPage
 }) => {
   return (
     <footer className="bg-slate-900 text-slate-400 text-xs border-t border-slate-800 pt-12 pb-8 px-4 sm:px-6 lg:px-8">
@@ -121,7 +123,17 @@ export const Footer: React.FC<FooterProps> = ({
                 onClick={onOpenRegisterPro}
                 className="w-full py-2 px-3 rounded-xl bg-amber-400/10 hover:bg-amber-400/20 border border-amber-400/30 text-amber-300 text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1.5"
               >
-                <span>Cadastrar-se como Profissional (6M Grátis)</span>
+                <span>Cadastrar-se Grátis como Profissional (5 Créditos de Teste)</span>
+              </button>
+            )}
+
+            {onOpenLandingPage && (
+              <button
+                id="btn-footer-landing-capture"
+                onClick={() => onOpenLandingPage('profissional')}
+                className="w-full py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold transition cursor-pointer flex items-center justify-center gap-1.5"
+              >
+                <span>Abrir Página de Captação (Link Divulgação)</span>
               </button>
             )}
           </div>

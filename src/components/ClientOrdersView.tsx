@@ -29,7 +29,13 @@ export const ClientOrdersView: React.FC<ClientOrdersViewProps> = ({
   onOpenReview,
   onRefresh
 }) => {
-  const [selectedRequest, setSelectedRequest] = useState<ServiceRequest | null>(requests[0] || null);
+  const [selectedRequestId, setSelectedRequestId] = useState<string | null>(requests[0]?.id || null);
+  const selectedRequest = requests.find(r => r.id === selectedRequestId) || requests[0] || null;
+
+  const formatLocalDate = (dateStr: string) => {
+    const safeDate = /^\d{4}-\d{2}-\d{2}$/.test(dateStr) ? `${dateStr}T12:00:00` : dateStr;
+    return new Date(safeDate).toLocaleDateString('pt-BR');
+  };
 
   const getStatusBadge = (status: ServiceRequest['status']) => {
     switch (status) {
@@ -104,7 +110,7 @@ export const ClientOrdersView: React.FC<ClientOrdersViewProps> = ({
               return (
                 <div
                   key={req.id}
-                  onClick={() => setSelectedRequest(req)}
+                  onClick={() => setSelectedRequestId(req.id)}
                   className={`p-4 rounded-2xl border transition cursor-pointer text-left ${
                     isSelected
                       ? 'bg-white border-teal-600 ring-2 ring-teal-500/20 shadow-sm'
@@ -177,7 +183,7 @@ export const ClientOrdersView: React.FC<ClientOrdersViewProps> = ({
                   <div>
                     <span className="text-slate-400 block mb-0.5">Data Desejada</span>
                     <span className="font-bold text-slate-800">
-                      {new Date(selectedRequest.dataDesejada).toLocaleDateString('pt-BR')}
+                      {formatLocalDate(selectedRequest.dataDesejada)}
                     </span>
                   </div>
                   <div>

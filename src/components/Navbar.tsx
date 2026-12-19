@@ -37,6 +37,7 @@ interface NavbarProps {
   onOpenRegisterPro: () => void;
   onOpenRegisterClient: () => void;
   onOpenRegisterBusiness?: () => void;
+  onOpenLandingPage?: (audience?: 'profissional' | 'cliente') => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -54,7 +55,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   onResetData,
   onOpenRegisterPro,
   onOpenRegisterClient,
-  onOpenRegisterBusiness
+  onOpenRegisterBusiness,
+  onOpenLandingPage
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [roleDropdownOpen, setRoleDropdownOpen] = useState(false);
@@ -67,24 +69,26 @@ export const Navbar: React.FC<NavbarProps> = ({
     } else if (role === 'profissional') {
       const pros = StorageService.getProfessionals();
       const firstPro = pros[0];
+      if (!firstPro) return;
       newUser = {
         id: firstPro.usuarioId,
         nome: firstPro.nome,
-        email: 'carlos.eletrica@sorocabaservicos.com.br',
+        email: 'carlos.eletrica@kairosservicos.com.br',
         telefone: firstPro.telefone,
         role: 'profissional',
         cidadeId: firstPro.cidadeId,
-        bairro: 'Campolim',
+        bairro: firstPro.bairroBase || 'Campolim',
         avatarUrl: firstPro.fotoUrl,
         criadoEm: firstPro.criadoEm
       };
     } else if (role === 'empresa') {
       const bizs = StorageService.getBusinesses();
       const firstBiz = bizs[0];
+      if (!firstBiz) return;
       newUser = {
         id: firstBiz.usuarioId,
         nome: firstBiz.nome,
-        email: 'contato@petmaniasorocaba.com.br',
+        email: 'contato@kairosservicos.com.br',
         telefone: firstBiz.telefone,
         role: 'empresa',
         cidadeId: firstBiz.cidadeId,
@@ -166,7 +170,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             </button>
             {cityDropdownOpen && (
               <div className="absolute left-0 mt-1 w-48 rounded-lg bg-slate-800 border border-slate-700 shadow-xl py-1 z-50 text-white">
-                {cities.map(city => (
+                {cities.filter(c => c.ativo).map(city => (
                   <button
                     key={city.id}
                     onClick={() => {
@@ -206,7 +210,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold transition cursor-pointer text-[11px] shadow-2xs"
           >
             <Gift className="w-3 h-3 text-slate-950" />
-            <span>Cadastre-se como Profissional (6M Grátis)</span>
+            <span>Cadastre-se Grátis como Profissional (5 Créditos de Teste)</span>
           </button>
         </div>
 
@@ -250,7 +254,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     <Briefcase className="w-3.5 h-3.5 text-blue-600" />
                     <div>
                       <div>Profissional (Carlos Eletricista)</div>
-                      <div className="text-[10px] text-slate-500">Disponível agora, orçamentos, 6m grátis</div>
+                      <div className="text-[10px] text-slate-500">Disponível agora, orçamentos, créditos PIX</div>
                     </div>
                   </button>
                   <button
@@ -365,6 +369,17 @@ export const Navbar: React.FC<NavbarProps> = ({
               Como Funciona
             </button>
 
+            {onOpenLandingPage && (
+              <button
+                id="nav-link-landing-capture"
+                onClick={() => onOpenLandingPage('profissional')}
+                className="px-3 py-2 rounded-lg text-sm font-semibold text-amber-800 bg-amber-50 hover:bg-amber-100 transition cursor-pointer whitespace-nowrap"
+                title="Abrir Landing Page de Captação (Profissionais e Clientes)"
+              >
+                Página de Captação
+              </button>
+            )}
+
             {/* Role specific links */}
             {activeUser.role === 'profissional' && (
               <button
@@ -452,31 +467,28 @@ export const Navbar: React.FC<NavbarProps> = ({
               )}
             </button>
 
+            {/* Cadastrar Profissional CTA - Visible and Prominent */}
+            <button
+              id="btn-nav-register-pro-desktop"
+              onClick={onOpenRegisterPro}
+              className="hidden sm:flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs sm:text-sm font-extrabold transition cursor-pointer shadow-sm whitespace-nowrap"
+            >
+              <Briefcase className="w-4 h-4 text-slate-950" />
+              <span>Cadastrar Profissional</span>
+            </button>
+
             {/* Anunciar Empresa CTA */}
             {onOpenRegisterBusiness && (
               <button
                 id="btn-nav-register-biz-desktop"
                 onClick={onOpenRegisterBusiness}
-                className="hidden lg:flex items-center gap-1.5 px-3 py-2 rounded-xl border border-amber-300/90 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white text-xs font-black transition cursor-pointer shadow-xs"
+                className="hidden xl:flex items-center gap-1.5 px-3 py-2 rounded-xl border border-amber-300/90 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-bold transition cursor-pointer whitespace-nowrap"
                 title="Anuncie sua loja ou comércio pagando taxa via PIX"
               >
-                <Store className="w-3.5 h-3.5" />
-                <span>Anunciar Loja (PIX)</span>
+                <Store className="w-3.5 h-3.5 text-amber-700" />
+                <span>Anunciar Loja</span>
               </button>
             )}
-
-            {/* Quero Trabalhar CTA */}
-            <button
-              id="btn-nav-register-pro-desktop"
-              onClick={onOpenRegisterPro}
-              className="hidden xl:flex items-center gap-1.5 px-3 py-2 rounded-xl border border-amber-300 bg-amber-50 text-amber-900 text-xs font-bold hover:bg-amber-100 transition cursor-pointer shadow-2xs"
-            >
-              <Briefcase className="w-3.5 h-3.5 text-amber-700" />
-              <span>Quero Trabalhar</span>
-              <span className="bg-amber-200 text-amber-950 text-[10px] px-1.5 py-0.2 rounded font-black">
-                6M GRÁTIS
-              </span>
-            </button>
 
             {/* Sou Cliente CTA */}
             <button
@@ -548,7 +560,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               <span>Cadastre-se como Prestador</span>
             </div>
             <span className="text-[10px] bg-slate-950 text-amber-300 px-2 py-0.5 rounded-full font-black">
-              10 CRÉDITOS R$ 9,99
+              5 CRÉDITOS GRÁTIS
             </span>
           </button>
 
@@ -576,6 +588,14 @@ export const Navbar: React.FC<NavbarProps> = ({
           >
             Como Funciona
           </button>
+          {onOpenLandingPage && (
+            <button
+              onClick={() => { onOpenLandingPage('profissional'); setMobileMenuOpen(false); }}
+              className="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold text-amber-800 bg-amber-50 hover:bg-amber-100"
+            >
+              Página de Captação (Profissionais & Clientes)
+            </button>
+          )}
           <button
             onClick={() => { setCurrentTab('pedidos'); setMobileMenuOpen(false); }}
             className="w-full text-left px-3 py-2 rounded-lg text-sm font-medium text-teal-700 bg-teal-50 flex items-center justify-between"

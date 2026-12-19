@@ -257,7 +257,7 @@ export const GeolocationDistanceFilter: React.FC<GeolocationDistanceFilterProps>
                     <div className="font-bold text-slate-900 flex items-center gap-1.5">
                       <span>{userLocation.label || userLocation.bairro || 'Localização Atual'}</span>
                       {userLocation.isSimulated && (
-                        <span className="text-[10px] font-medium bg-slate-200 text-slate-700 px-1.5 py-0.2 rounded">
+                        <span className="text-[10px] font-medium bg-slate-200 text-slate-700 px-1.5 py-0.5 rounded">
                           Referência
                         </span>
                       )}

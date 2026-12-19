@@ -20,9 +20,9 @@ export default defineConfig(({mode}) => {
         includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png'],
         manifest: {
           id: '/',
-          name: 'Sorocaba Serviços - Marketplace Local',
-          short_name: 'SorocabaServ',
-          description: 'Marketplace local de serviços e comércio de Sorocaba/SP e região',
+          name: 'Kairos Serviços - Marketplace & Comércio Local',
+          short_name: 'KairosServ',
+          description: 'Kairos Serviços — Marketplace local de serviços e comércio de Sorocaba/SP e região',
           lang: 'pt-BR',
           theme_color: '#0d9488',
           background_color: '#f8fafc',

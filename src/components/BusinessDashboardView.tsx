@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   Store,
   Eye,
@@ -27,11 +27,24 @@ export const BusinessDashboardView: React.FC<BusinessDashboardViewProps> = ({
   categories,
   onRefresh
 }) => {
-  const [isSponsored, setIsSponsored] = useState(business.patrocinada);
+  if (!business) {
+    return (
+      <div className="max-w-3xl mx-auto px-4 py-12 text-center">
+        <div className="bg-white rounded-3xl border border-slate-200 p-8 shadow-xs">
+          <Store className="w-10 h-10 text-amber-500 mx-auto mb-3" />
+          <h2 className="text-lg font-bold text-slate-900">Nenhuma empresa vinculada</h2>
+          <p className="text-sm text-slate-500 mt-1">
+            Cadastre sua loja ou selecione uma empresa ativa para visualizar as métricas.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  const isSponsored = business.patrocinada;
 
   const handleToggleSponsored = () => {
-    const newState = StorageService.toggleBusinessSponsored(business.id);
-    setIsSponsored(newState);
+    StorageService.toggleBusinessSponsored(business.id);
     onRefresh();
   };
 

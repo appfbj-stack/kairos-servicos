@@ -191,7 +191,7 @@ export const StorageService = {
     // Ensure all professionals have opportunities and unlocked tracking
     for (const pro of loaded) {
       if (typeof pro.oportunidadesDisponiveis !== 'number') {
-        pro.oportunidadesDisponiveis = 10;
+        pro.oportunidadesDisponiveis = 5;
         changed = true;
       }
       if (!Array.isArray(pro.pedidosDesbloqueadosIds)) {
@@ -265,11 +265,11 @@ export const StorageService = {
       notaMedia: 5.0,
       totalAvaliacoes: 0,
       portfolio: [],
-      oportunidadesDisponiveis: 10,
+      oportunidadesDisponiveis: 5,
       pedidosDesbloqueadosIds: [],
       plano: {
         tipo: 'pacote_10_creditos',
-        nome: 'Pacote 10 Oportunidades PIX',
+        nome: 'Teste Grátis (5 Créditos Iniciais)',
         dataInicio: new Date().toISOString(),
         status: 'ativo',
         limiteOrcamentosPorMes: 999,
@@ -284,7 +284,7 @@ export const StorageService = {
     const newUser: User = {
       id: usrId,
       nome: data.nome,
-      email: data.email || `${data.nome.toLowerCase().replace(/[^a-z0-9]/g, '')}@sorocabaservicos.com.br`,
+      email: data.email || `${data.nome.toLowerCase().replace(/[^a-z0-9]/g, '')}@kairosservicos.com.br`,
       telefone: data.whatsapp,
       role: 'profissional',
       cidadeId: data.cidadeId,
@@ -297,7 +297,7 @@ export const StorageService = {
     // Auto-set as active user
     this.setActiveUser(newUser);
 
-    this.addAuditLog('Novo Profissional Cadastrado', data.nome, `Profissional cadastrado no modelo de 10 oportunidades liberadas por R$ 9,99 via PIX.`, 'aprovacao');
+    this.addAuditLog('Novo Profissional Cadastrado', data.nome, `Profissional cadastrado gratuitamente com 5 créditos de teste (5 contatos de clientes).`, 'aprovacao');
     return { professional: newPro, user: newUser };
   },
 
@@ -552,7 +552,7 @@ export const StorageService = {
         return {
           ...b,
           patrocinada: isSponsored,
-          anuncioAtivo: isSponsored,
+          anuncioAtivo: true,
           posicaoDestaque: isSponsored ? 1 : undefined,
           dataInicioAnuncio: isSponsored ? new Date().toISOString() : undefined,
           dataFimAnuncio: isSponsored ? new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString() : undefined
@@ -714,6 +714,19 @@ export const StorageService = {
           notaMedia: avg,
           totalAvaliacoes: proReviews.length
         });
+      }
+    } else if (reviewData.alvoTipo === 'empresa') {
+      const bizList = this.getBusinesses();
+      const bizReviews = reviews.filter(r => r.alvoTipo === 'empresa' && r.alvoId === reviewData.alvoId);
+      if (bizReviews.length > 0) {
+        const sum = bizReviews.reduce((acc, r) => acc + r.nota, 0);
+        const avg = Number((sum / bizReviews.length).toFixed(1));
+        const updatedBizList = bizList.map(b =>
+          b.id === reviewData.alvoId
+            ? { ...b, notaMedia: avg, totalAvaliacoes: bizReviews.length }
+            : b
+        );
+        save(STORAGE_KEYS.BUSINESSES, updatedBizList);
       }
     }
 

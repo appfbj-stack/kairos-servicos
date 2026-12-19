@@ -5,6 +5,7 @@ import { Download, Smartphone, X, CheckCircle2 } from 'lucide-react';
 export const PWAInstallButton: React.FC<{ compact?: boolean }> = ({ compact = false }) => {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const [showIOSGuide, setShowIOSGuide] = useState(false);
+  const [showGenericGuide, setShowGenericGuide] = useState(false);
   const [justInstalled, setJustInstalled] = useState(false);
 
   if (isInstalled) {
@@ -96,8 +97,6 @@ export const PWAInstallButton: React.FC<{ compact?: boolean }> = ({ compact = fa
       </>
     );
   }
-
-  const [showGenericGuide, setShowGenericGuide] = useState(false);
 
   return (
     <>

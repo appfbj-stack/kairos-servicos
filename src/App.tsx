@@ -60,14 +60,34 @@ import { ProfessionalRegisterModal } from './components/ProfessionalRegisterModa
 import { ClientRegisterModal } from './components/ClientRegisterModal.tsx';
 import { BusinessCarousel } from './components/BusinessCarousel.tsx';
 import { BusinessRegisterModal } from './components/BusinessRegisterModal.tsx';
+import { LandingCaptureView, LandingAudience } from './components/LandingCaptureView.tsx';
 import {
   calculateDistanceKm,
   getProfessionalCoordinates
 } from './utils/geolocation.ts';
 
+function getInitialLandingState(): { tab: string; audience: LandingAudience } {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const lp = params.get('lp')?.toLowerCase();
+    if (lp === 'clientes' || lp === 'cliente') {
+      return { tab: 'landing', audience: 'cliente' };
+    }
+    if (lp === 'profissionais' || lp === 'profissional' || lp === 'cadastro') {
+      return { tab: 'landing', audience: 'profissional' };
+    }
+  } catch {
+    // Fallback to home
+  }
+  return { tab: 'home', audience: 'profissional' };
+}
+
 export default function App() {
+  const initialRoute = useMemo(() => getInitialLandingState(), []);
+
   // Navigation & role
-  const [currentTab, setCurrentTab] = useState<string>('home');
+  const [currentTab, setCurrentTab] = useState<string>(initialRoute.tab);
+  const [landingAudience, setLandingAudience] = useState<LandingAudience>(initialRoute.audience);
   const [activeUser, setActiveUser] = useState<User>(() => StorageService.getActiveUser());
 
   // Cities & Categories
@@ -106,6 +126,7 @@ export default function App() {
   const [requestModalDefaults, setRequestModalDefaults] = useState<{
     category?: string;
     service?: string;
+    description?: string;
     urgency?: 'baixa' | 'normal' | 'alta' | 'urgente';
   }>({});
 
@@ -130,6 +151,15 @@ export default function App() {
   const [isRegisterProModalOpen, setIsRegisterProModalOpen] = useState(false);
   const [isRegisterClientModalOpen, setIsRegisterClientModalOpen] = useState(false);
   const [isBusinessRegisterModalOpen, setIsBusinessRegisterModalOpen] = useState(false);
+  const [isResetConfirmOpen, setIsResetConfirmOpen] = useState(false);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => {
+      setToastMessage((prev) => (prev === msg ? null : prev));
+    }, 3500);
+  };
 
   // Selected city object
   const selectedCity = useMemo(() => {
@@ -143,6 +173,24 @@ export default function App() {
       professionals[0]
     );
   }, [professionals, activeUser]);
+
+  // Current active business if the logged-in user is a business
+  const activeBusiness = useMemo(() => {
+    return (
+      businesses.find(b => b.usuarioId === activeUser.id || b.id === activeUser.id) ||
+      businesses[0]
+    );
+  }, [businesses, activeUser]);
+
+  // Businesses belonging to selected city (for carousel & counts)
+  const cityBusinesses = useMemo(() => {
+    return businesses.filter(b => b.cidadeId === selectedCityId && b.status !== 'BLOQUEADO');
+  }, [businesses, selectedCityId]);
+
+  // Active professionals count in selected city
+  const activeCityProsCount = useMemo(() => {
+    return professionals.filter(p => p.cidadeId === selectedCityId && p.status !== 'BLOQUEADO').length;
+  }, [professionals, selectedCityId]);
 
   // Refresh all state from localStorage
   const refreshAllState = () => {
@@ -158,11 +206,16 @@ export default function App() {
   };
 
   const handleResetData = () => {
-    if (window.confirm('Deseja restaurar os dados de demonstração da plataforma Kairos Serviços?')) {
-      StorageService.resetDatabase();
-      refreshAllState();
-      alert('Dados de demonstração restaurados com sucesso!');
-    }
+    setIsResetConfirmOpen(true);
+  };
+
+  const confirmResetData = () => {
+    StorageService.resetDatabase();
+    setSelectedCityId(StorageService.getSelectedCityId());
+    clearAllFilters();
+    refreshAllState();
+    setIsResetConfirmOpen(false);
+    showToast('Dados de demonstração restaurados com sucesso!');
   };
 
   const handleToggleFavorite = (id: string) => {
@@ -215,7 +268,13 @@ export default function App() {
       if (selectedCategoryId && pro.categoriaId !== selectedCategoryId) return false;
 
       // Neighborhood
-      if (selectedNeighborhood && !pro.bairrosAtendidos.includes(selectedNeighborhood)) return false;
+      if (
+        selectedNeighborhood &&
+        !pro.bairrosAtendidos.includes(selectedNeighborhood) &&
+        pro.bairroBase !== selectedNeighborhood
+      ) {
+        return false;
+      }
 
       // Available now
       if (filterAvailableNowOnly && !pro.disponivelAgora) return false;
@@ -348,6 +407,7 @@ export default function App() {
     setRequestModalDefaults({
       category: result.categoriaId,
       service: result.servicoSugerido,
+      description: originalText,
       urgency: result.urgencia
     });
     setIsRequestModalOpen(true);
@@ -363,6 +423,67 @@ export default function App() {
       targetType: 'profissional'
     });
   };
+
+  const openLandingPage = (audience: LandingAudience = 'profissional') => {
+    setLandingAudience(audience);
+    setCurrentTab('landing');
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set('lp', audience === 'profissional' ? 'profissionais' : 'clientes');
+      window.history.replaceState({}, '', url.toString());
+    } catch {
+      // Ignore if restricted
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleEnterMarketplace = (tab: string = 'home') => {
+    setCurrentTab(tab);
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('lp');
+      window.history.replaceState({}, '', url.toString());
+    } catch {
+      // Ignore if restricted
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  if (currentTab === 'landing') {
+    return (
+      <LandingCaptureView
+        initialAudience={landingAudience}
+        selectedCity={selectedCity}
+        cities={cities}
+        categories={categories}
+        professionalsCount={activeCityProsCount}
+        onChangeCity={handleCityChange}
+        onEnterMarketplace={handleEnterMarketplace}
+        onProfessionalRegistered={(_newPro, newUser) => {
+          refreshAllState();
+          setActiveUser(newUser);
+          handleEnterMarketplace('painel_profissional');
+        }}
+        onClientRegistered={(newUser, proceedToRequest, preferredCategoryId) => {
+          refreshAllState();
+          setActiveUser(newUser);
+          if (proceedToRequest) {
+            handleEnterMarketplace('home');
+            setTargetProForRequest(null);
+            setRequestModalDefaults({
+              category: preferredCategoryId
+            });
+            setIsRequestModalOpen(true);
+          } else {
+            if (preferredCategoryId) {
+              setSelectedCategoryId(preferredCategoryId);
+            }
+            handleEnterMarketplace('profissionais');
+          }
+        }}
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col selection:bg-teal-500 selection:text-white">
@@ -390,6 +511,7 @@ export default function App() {
         onOpenRegisterPro={() => setIsRegisterProModalOpen(true)}
         onOpenRegisterClient={() => setIsRegisterClientModalOpen(true)}
         onOpenRegisterBusiness={() => setIsBusinessRegisterModalOpen(true)}
+        onOpenLandingPage={openLandingPage}
       />
 
       {/* Main Dynamic Content Area */}
@@ -422,6 +544,7 @@ export default function App() {
               }}
               onOpenRegisterPro={() => setIsRegisterProModalOpen(true)}
               onOpenRegisterClient={() => setIsRegisterClientModalOpen(true)}
+              onOpenLandingPage={openLandingPage}
             />
 
             {/* Popular Categories Grid */}
@@ -452,7 +575,7 @@ export default function App() {
                   onClick={() => setCurrentTab('profissionais')}
                   className="text-xs font-bold text-teal-700 hover:text-teal-800 flex items-center gap-1 cursor-pointer self-start sm:self-auto"
                 >
-                  <span>Ver todos os {professionals.length} profissionais</span>
+                  <span>Ver todos os {activeCityProsCount} profissionais</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </div>
@@ -479,7 +602,8 @@ export default function App() {
             {/* Local Businesses & Commercial Advertisements Carousel */}
             <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 border-t border-slate-200/80">
               <BusinessCarousel
-                businesses={businesses}
+                businesses={cityBusinesses}
+                cityName={selectedCity.nome}
                 onViewProfile={(b) => setSelectedBizForModal(b)}
                 onOpenRegisterModal={() => setIsBusinessRegisterModalOpen(true)}
                 getCategoryName={getCategoryName}
@@ -490,7 +614,7 @@ export default function App() {
                   onClick={() => setCurrentTab('empresas')}
                   className="text-xs font-bold text-amber-700 hover:text-amber-800 flex items-center gap-1 cursor-pointer"
                 >
-                  <span>Ver todas as lojas e filtrar por bairro em Sorocaba</span>
+                  <span>Ver todas as lojas e filtrar por bairro em {selectedCity.nome}</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </div>
@@ -502,13 +626,13 @@ export default function App() {
                 <div className="space-y-2 max-w-xl">
                   <div className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-300 bg-amber-400/20 px-3 py-1 rounded-full">
                     <Zap className="w-3.5 h-3.5" />
-                    <span>Pacote de Oportunidades: R$ 9,99 = 10 Serviços</span>
+                    <span>Cadastro Grátis • 5 Créditos de Teste (5 Clientes)</span>
                   </div>
                   <h3 className="text-2xl font-extrabold text-white">
-                    Você é profissional autônomo ou tem uma loja em Sorocaba?
+                    Você é profissional autônomo ou tem uma loja em {selectedCity.nome}?
                   </h3>
                   <p className="text-sm text-teal-100 leading-relaxed">
-                    Cadastre-se hoje e receba 10 oportunidades liberadas por apenas R$ 9,99 via PIX direto na tela. Sem mensalidades caras e sem comissão por orçamento.
+                    Cadastre-se sem pagar nada hoje e ganhe 5 créditos de teste para liberar o telefone de 5 clientes e fechar seus primeiros trabalhos. Depois que acabar o teste, você recarrega apenas os créditos que usar.
                   </p>
                 </div>
 
@@ -731,7 +855,8 @@ export default function App() {
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-7">
             {/* Top Carousel of Advertisements & Sponsored Stores */}
             <BusinessCarousel
-              businesses={businesses}
+              businesses={cityBusinesses}
+              cityName={selectedCity.nome}
               onViewProfile={(b) => setSelectedBizForModal(b)}
               onOpenRegisterModal={() => setIsBusinessRegisterModalOpen(true)}
               getCategoryName={getCategoryName}
@@ -764,7 +889,7 @@ export default function App() {
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
                   <MapPin className="w-4 h-4 text-teal-600" />
-                  <span>Filtrar por Bairro em Sorocaba (Ache perto de você):</span>
+                  <span>Filtrar por Bairro em {selectedCity.nome} (Ache perto de você):</span>
                 </div>
 
                 {selectedNeighborhood && (
@@ -793,7 +918,9 @@ export default function App() {
 
                 {(selectedCity.bairrosPrincipais || selectedCity.bairros || []).map((bairroName: string, idx: number) => {
                   const isSelected = selectedNeighborhood === bairroName;
-                  const count = businesses.filter(b => b.bairro === bairroName && b.status === 'ATIVO').length;
+                  const count = businesses.filter(
+                    b => b.cidadeId === selectedCityId && b.bairro === bairroName && b.status === 'ATIVO'
+                  ).length;
 
                   return (
                     <button
@@ -807,7 +934,7 @@ export default function App() {
                     >
                       <span>{bairroName}</span>
                       {count > 0 && (
-                        <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-black ${
+                        <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-black ${
                           isSelected ? 'bg-amber-700 text-white' : 'bg-slate-200 text-slate-700'
                         }`}>
                           {count}
@@ -867,7 +994,7 @@ export default function App() {
               {/* Status banner */}
               <div className="flex items-center justify-between text-xs text-slate-600 pt-1 border-t border-slate-100">
                 <span>
-                  Mostrando <strong>{filteredBusinesses.length} comércios</strong> {selectedNeighborhood ? `no bairro ${selectedNeighborhood}` : 'em Sorocaba'}.
+                  Mostrando <strong>{filteredBusinesses.length} comércios</strong> {selectedNeighborhood ? `no bairro ${selectedNeighborhood}` : `em ${selectedCity.nome}`}.
                 </span>
                 {(searchQuery || selectedCategoryId || selectedNeighborhood) && (
                   <button
@@ -893,7 +1020,7 @@ export default function App() {
                     onClick={clearAllFilters}
                     className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-semibold cursor-pointer"
                   >
-                    Ver Todas as Lojas de Sorocaba
+                    Ver Todas as Lojas de {selectedCity.nome}
                   </button>
                   <button
                     onClick={() => setIsBusinessRegisterModalOpen(true)}
@@ -979,7 +1106,7 @@ export default function App() {
         {/* VIEW: BUSINESS DASHBOARD */}
         {currentTab === 'painel_empresa' && (
           <BusinessDashboardView
-            business={businesses[0] || ({} as any)}
+            business={activeBusiness}
             categories={categories}
             onRefresh={refreshAllState}
           />
@@ -1005,6 +1132,7 @@ export default function App() {
         }}
         onOpenRegisterPro={() => setIsRegisterProModalOpen(true)}
         onOpenRegisterClient={() => setIsRegisterClientModalOpen(true)}
+        onOpenLandingPage={openLandingPage}
       />
 
       {/* Offline Banner Indicator */}
@@ -1082,10 +1210,8 @@ export default function App() {
         onClose={() => setIsBusinessRegisterModalOpen(false)}
         categories={categories}
         selectedCity={selectedCity}
-        onSuccess={(newBiz) => {
+        onSuccess={() => {
           refreshAllState();
-          setIsBusinessRegisterModalOpen(false);
-          setSelectedBizForModal(newBiz);
         }}
       />
 
@@ -1102,6 +1228,7 @@ export default function App() {
         targetProfessional={targetProForRequest}
         initialCategory={requestModalDefaults.category}
         initialService={requestModalDefaults.service}
+        initialDescription={requestModalDefaults.description}
         initialUrgency={requestModalDefaults.urgency}
         onSuccess={() => {
           refreshAllState();
@@ -1131,6 +1258,44 @@ export default function App() {
           refreshAllState();
         }}
       />
+
+      {/* In-App Reset Confirmation Modal */}
+      {isResetConfirmOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-100 p-6 space-y-4 animate-in fade-in zoom-in-95 duration-150">
+            <h3 className="text-lg font-extrabold text-slate-900">
+              Restaurar dados de demonstração?
+            </h3>
+            <p className="text-sm text-slate-600 leading-relaxed">
+              Isso irá restaurar os cadastros, pedidos e avaliações iniciais da plataforma Kairos Serviços neste navegador.
+            </p>
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setIsResetConfirmOpen(false)}
+                className="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-50 cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={confirmResetData}
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-xs cursor-pointer"
+              >
+                Sim, Restaurar Dados
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Non-blocking Toast Feedback */}
+      {toastMessage && (
+        <div className="fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-3 rounded-2xl shadow-xl border border-slate-700 flex items-center gap-2 animate-in fade-in slide-in-from-bottom-2 duration-150">
+          <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+          <span>{toastMessage}</span>
+        </div>
+      )}
     </div>
   );
 }

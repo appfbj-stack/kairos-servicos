@@ -8,7 +8,8 @@ import {
   Heart,
   Send,
   Zap,
-  Navigation
+  Navigation,
+  Lock
 } from 'lucide-react';
 import { Professional } from '../types.ts';
 import { StorageService } from '../services/storage.ts';
@@ -35,6 +36,7 @@ export const ProfessionalCard: React.FC<ProfessionalCardProps> = ({
 }) => {
   const whatsappMessage = `Olá ${professional.nome.split(' ')[0]}, encontrei seu perfil no Kairos Serviços e gostaria de solicitar um orçamento.`;
   const whatsappUrl = StorageService.buildWhatsAppUrl(professional.whatsapp, whatsappMessage);
+  const hasActiveCredits = (professional.oportunidadesDisponiveis ?? 5) > 0;
 
   return (
     <div
@@ -160,17 +162,29 @@ export const ProfessionalCard: React.FC<ProfessionalCardProps> = ({
 
       {/* Action Footer Buttons */}
       <div className="p-3 sm:px-5 sm:py-3.5 bg-slate-50/80 border-t border-slate-100 flex items-center gap-2">
-        {/* WhatsApp Link with Pre-filled message */}
-        <a
-          id={`btn-whatsapp-pro-${professional.id}`}
-          href={whatsappUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-xs cursor-pointer"
-        >
-          <MessageCircle className="w-3.5 h-3.5 fill-white" />
-          <span>WhatsApp</span>
-        </a>
+        {hasActiveCredits ? (
+          <a
+            id={`btn-whatsapp-pro-${professional.id}`}
+            href={whatsappUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-xs cursor-pointer"
+          >
+            <MessageCircle className="w-3.5 h-3.5 fill-white" />
+            <span>WhatsApp</span>
+          </a>
+        ) : (
+          <button
+            id={`btn-whatsapp-locked-${professional.id}`}
+            type="button"
+            onClick={() => onRequestService(professional)}
+            title="Envie seu pedido para receber retorno deste profissional"
+            className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold transition cursor-pointer"
+          >
+            <Lock className="w-3.5 h-3.5 text-slate-500" />
+            <span>Via Pedido</span>
+          </button>
+        )}
 
         {/* Request Service Modal Trigger */}
         <button

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   X,
   Briefcase,
@@ -99,12 +99,26 @@ const CATEGORY_SUGGESTIONS: Record<string, string[]> = {
     'Pequenos Reparos Gerais',
     'Instalação de Cortinas e Persianas'
   ],
-  'cat-construcao': [
+  'cat-reforma': [
     'Assentamento de Piso e Porcelanato',
     'Reboco e Alvenaria',
     'Reparo em Telhados e Calhas',
     'Pequenas Reformas',
     'Gesso e Drywall'
+  ],
+  'cat-pedreiro': [
+    'Construção de Muros e Paredes',
+    'Assentamento de Pisos e Porcelanato',
+    'Reboco, Contrapiso e Chapiscos',
+    'Reformas de Banheiro e Cozinha',
+    'Lajes, Calçadas e Alicerces'
+  ],
+  'cat-ajudantes': [
+    'Carga e Descarga de Caminhão',
+    'Ajudante de Entregas e Mudanças',
+    'Panfletagem e Divulgação Eleitoral',
+    'Diária para Organização de Depósito',
+    'Apoio em Eventos e Montagens'
   ],
   'cat-automotivo': [
     'Mecânica Rápida em Domicílio',
@@ -138,8 +152,6 @@ export const ProfessionalRegisterModal: React.FC<ProfessionalRegisterModalProps>
   onSuccess,
   onSwitchToClient
 }) => {
-  if (!isOpen) return null;
-
   const cityNeighborhoods = selectedCity.bairrosPrincipais || selectedCity.bairros || [
     'Campolim',
     'Centro',
@@ -150,6 +162,12 @@ export const ProfessionalRegisterModal: React.FC<ProfessionalRegisterModalProps>
     'Vila Hortência',
     'Santa Rosália'
   ];
+
+  const getSuggestionsForCategory = (catId: string): string[] => {
+    if (CATEGORY_SUGGESTIONS[catId]) return CATEGORY_SUGGESTIONS[catId];
+    const cat = categories.find(c => c.id === catId);
+    return cat?.servicosPadrao || cat?.servicosExemplos || [];
+  };
 
   // Form State
   const [nome, setNome] = useState('');
@@ -163,7 +181,7 @@ export const ProfessionalRegisterModal: React.FC<ProfessionalRegisterModalProps>
   const [selectedAvatar, setSelectedAvatar] = useState(PRESET_AVATARS[0].url);
   const [customAvatarUrl, setCustomAvatarUrl] = useState('');
   const [servicos, setServicos] = useState<string[]>([
-    CATEGORY_SUGGESTIONS[categories[0]?.id]?.[0] || 'Atendimento em domicílio'
+    getSuggestionsForCategory(categories[0]?.id || 'cat-eletrica')[0] || 'Atendimento em domicílio'
   ]);
   const [novoServicoInput, setNovoServicoInput] = useState('');
   const [descricao, setDescricao] = useState('');
@@ -177,6 +195,40 @@ export const ProfessionalRegisterModal: React.FC<ProfessionalRegisterModalProps>
     professional: Professional;
     user: User;
   } | null>(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      const firstCat = categories[0]?.id || 'cat-eletrica';
+      const firstNeighborhood =
+        selectedCity.bairrosPrincipais?.[0] || selectedCity.bairros?.[0] || 'Campolim';
+      const firstSuggestion =
+        CATEGORY_SUGGESTIONS[firstCat]?.[0] ||
+        categories[0]?.servicosPadrao?.[0] ||
+        categories[0]?.servicosExemplos?.[0] ||
+        'Atendimento em domicílio';
+
+      setNome('');
+      setWhatsapp('');
+      setEmail('');
+      setCategoriaId(firstCat);
+      setTituloProfissional('');
+      setBairroBase(firstNeighborhood);
+      setBairrosAtendidos([firstNeighborhood]);
+      setAtendeTodaCidade(true);
+      setSelectedAvatar(PRESET_AVATARS[0].url);
+      setCustomAvatarUrl('');
+      setServicos([firstSuggestion]);
+      setNovoServicoInput('');
+      setDescricao('');
+      setHorarioAtendimento('Segunda a Sábado, das 08:00 às 18:00');
+      setDisponivelAgora(true);
+      setErrors({});
+      setIsSubmitting(false);
+      setRegisteredResult(null);
+    }
+  }, [isOpen, selectedCity, categories]);
+
+  if (!isOpen) return null;
 
   // Format WhatsApp input "(15) 99999-9999"
   const handleWhatsappChange = (value: string) => {
@@ -212,9 +264,9 @@ export const ProfessionalRegisterModal: React.FC<ProfessionalRegisterModalProps>
   // Switch category updates suggestions
   const handleCategoryChange = (newCatId: string) => {
     setCategoriaId(newCatId);
-    const suggestions = CATEGORY_SUGGESTIONS[newCatId];
-    if (suggestions && suggestions.length > 0 && servicos.length <= 1) {
-      setServicos([suggestions[0], suggestions[1] || '']);
+    const suggestions = getSuggestionsForCategory(newCatId);
+    if (suggestions.length > 0 && servicos.length <= 1) {
+      setServicos(suggestions.slice(0, 2).filter(Boolean));
     }
   };
 
@@ -325,14 +377,14 @@ export const ProfessionalRegisterModal: React.FC<ProfessionalRegisterModalProps>
 
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400 text-slate-950 text-xs font-black mb-2 shadow-xs">
             <Coins className="w-3.5 h-3.5 text-slate-950" />
-            <span>10 OPORTUNIDADES POR R$ 9,99 VIA PIX</span>
+            <span>CADASTRO GRÁTIS • 5 CRÉDITOS DE TESTE INICIAIS</span>
           </div>
 
           <h2 className="text-xl sm:text-2xl font-black tracking-tight text-white">
             Cadastro de Prestador de Serviços
           </h2>
           <p className="text-xs sm:text-sm text-teal-100 mt-1 max-w-lg">
-            Receba pedidos de clientes de {selectedCity.nome} e região diretamente no seu WhatsApp, com 0% de comissão e 10 oportunidades liberadas.
+            Cadastre-se sem pagar nada e ganhe 5 créditos grátis (5 telefones de clientes) para testar em {selectedCity.nome} e fechar seus primeiros serviços.
           </p>
         </div>
 
@@ -367,10 +419,10 @@ export const ProfessionalRegisterModal: React.FC<ProfessionalRegisterModalProps>
               <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200/70">
                 <div className="text-xs font-bold text-amber-900 flex items-center gap-1">
                   <Coins className="w-3.5 h-3.5 text-amber-600" />
-                  <span>10 Oportunidades</span>
+                  <span>5 Créditos de Teste</span>
                 </div>
                 <div className="text-[11px] text-amber-700 mt-1">
-                  {registeredResult.professional.oportunidadesDisponiveis ?? 10} oportunidades liberadas para negociar direto.
+                  {registeredResult.professional.oportunidadesDisponiveis ?? 5} contatos grátis para conversar e fechar serviços.
                 </div>
               </div>
 
@@ -644,13 +696,13 @@ export const ProfessionalRegisterModal: React.FC<ProfessionalRegisterModalProps>
               </div>
 
               {/* Sugestões de Serviços */}
-              {CATEGORY_SUGGESTIONS[categoriaId] && (
+              {getSuggestionsForCategory(categoriaId).length > 0 && (
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-500 mb-1.5">
                     Clique para adicionar serviços recomendados para sua categoria:
                   </label>
                   <div className="flex flex-wrap gap-1.5">
-                    {CATEGORY_SUGGESTIONS[categoriaId].map((sug, idx) => {
+                    {getSuggestionsForCategory(categoriaId).map((sug, idx) => {
                       const alreadyAdded = servicos.includes(sug);
                       return (
                         <button
@@ -782,13 +834,13 @@ export const ProfessionalRegisterModal: React.FC<ProfessionalRegisterModalProps>
               </div>
             </div>
 
-            {/* Aviso de Transparência do Modelo por Oportunidades */}
+            {/* Aviso de Transparência do Modelo por Créditos */}
             <div className="p-4 rounded-2xl bg-amber-50/70 border border-amber-200/80 flex items-start gap-3">
               <Coins className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
               <div className="text-xs text-amber-900 space-y-1">
-                <span className="font-bold">Modelo por Oportunidades (R$ 9,99 = 10 Serviços):</span>
+                <span className="font-bold">Teste Grátis (5 Créditos Iniciais = 5 Telefones de Clientes):</span>
                 <p className="text-[11px] text-amber-800 leading-relaxed">
-                  Você recebe 10 oportunidades liberadas para testar o sistema. Recargas subsequentes custam apenas R$ 9,99 via QR Code PIX direto na tela para 10 novos contatos de clientes, sem porcentagens ou mensalidades.
+                  Seu cadastro é 100% gratuito e já vem com 5 créditos de teste para liberar o telefone de 5 clientes e fechar seus primeiros trabalhos. Depois que os 5 créditos terminarem, novos contatos ficam bloqueados até você recarregar créditos.
                 </p>
               </div>
             </div>

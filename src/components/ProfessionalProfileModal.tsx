@@ -11,7 +11,8 @@ import {
   Shield,
   Award,
   Calendar,
-  Navigation
+  Navigation,
+  Lock
 } from 'lucide-react';
 import { Professional, Review, ServiceCategory } from '../types.ts';
 import { StorageService } from '../services/storage.ts';
@@ -38,6 +39,7 @@ export const ProfessionalProfileModal: React.FC<ProfessionalProfileModalProps> =
 
   const whatsappMessage = `Olá ${professional.nome.split(' ')[0]}, encontrei seu perfil no Kairos Serviços e gostaria de agendar uma visita/orçamento.`;
   const whatsappUrl = StorageService.buildWhatsAppUrl(professional.whatsapp, whatsappMessage);
+  const hasActiveCredits = (professional.oportunidadesDisponiveis ?? 5) > 0;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs overflow-y-auto">
@@ -110,16 +112,23 @@ export const ProfessionalProfileModal: React.FC<ProfessionalProfileModalProps> =
         <div className="p-6 overflow-y-auto space-y-6 flex-1 text-slate-800">
           {/* Action CTAs */}
           <div className="flex flex-col sm:flex-row gap-2.5">
-            <a
-              id="modal-btn-whatsapp"
-              href={whatsappUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm transition shadow-sm cursor-pointer"
-            >
-              <MessageCircle className="w-4 h-4 fill-white" />
-              <span>Chamar no WhatsApp</span>
-            </a>
+            {hasActiveCredits ? (
+              <a
+                id="modal-btn-whatsapp"
+                href={whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm transition shadow-sm cursor-pointer"
+              >
+                <MessageCircle className="w-4 h-4 fill-white" />
+                <span>Chamar no WhatsApp</span>
+              </a>
+            ) : (
+              <div className="flex-1 flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-slate-100 border border-slate-200 text-slate-600 font-semibold text-xs text-center">
+                <Lock className="w-4 h-4 text-slate-400 shrink-0" />
+                <span>WhatsApp direto bloqueado — solicite orçamento ao lado</span>
+              </div>
+            )}
 
             <button
               id="modal-btn-request"

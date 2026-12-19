@@ -18,6 +18,7 @@ import { StorageService } from '../services/storage.ts';
 
 interface BusinessCarouselProps {
   businesses: Business[];
+  cityName?: string;
   onViewProfile: (business: Business) => void;
   onOpenRegisterModal: () => void;
   getCategoryName: (categoryId: string) => string;
@@ -25,6 +26,7 @@ interface BusinessCarouselProps {
 
 export const BusinessCarousel: React.FC<BusinessCarouselProps> = ({
   businesses,
+  cityName = 'Sorocaba',
   onViewProfile,
   onOpenRegisterModal,
   getCategoryName
@@ -45,6 +47,12 @@ export const BusinessCarousel: React.FC<BusinessCarouselProps> = ({
   // Determine items per page based on viewport estimate
   // We'll advance by 1 item each time
   const totalItems = carouselItems.length;
+
+  useEffect(() => {
+    if (currentIndex >= totalItems && totalItems > 0) {
+      setCurrentIndex(0);
+    }
+  }, [currentIndex, totalItems]);
 
   useEffect(() => {
     if (totalItems <= 1 || isPaused) return;
@@ -93,7 +101,7 @@ export const BusinessCarousel: React.FC<BusinessCarouselProps> = ({
             <span>Propaganda & Comércios em Destaque</span>
           </div>
           <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
-            Lojas & Empresas Locais de Sorocaba
+            Lojas & Empresas Locais de {cityName}
             <Sparkles className="w-5 h-5 text-amber-500 fill-amber-400 hidden sm:inline" />
           </h2>
           <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
@@ -279,7 +287,7 @@ export const BusinessCarousel: React.FC<BusinessCarouselProps> = ({
         <div className="flex items-center gap-2 text-slate-700">
           <Store className="w-4 h-4 text-amber-600 shrink-0" />
           <span>
-            Tem uma loja, comércio ou distribuidora em Sorocaba? <strong>Pague uma taxa única/mensal via PIX</strong> e apareça para quem busca perto de você.
+            Tem uma loja, comércio ou distribuidora em {cityName}? <strong>Pague uma taxa acessível via PIX</strong> e apareça para quem busca perto de você.
           </span>
         </div>
 
