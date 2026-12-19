@@ -20,6 +20,8 @@ import { City, ServiceCategory, Professional, User } from '../types.ts';
 import { StorageService } from '../services/storage.ts';
 import { syncProfessionalRegistrationToBackend } from '../services/backendSync.ts';
 import { LgpdConsentCheckbox } from './LgpdConsentCheckbox.tsx';
+import { NeighborhoodCombobox } from './NeighborhoodCombobox.tsx';
+import { getCityNeighborhoods, normalizeText } from '../data/sorocabaNeighborhoods.ts';
 
 interface ProfessionalRegisterModalProps {
   isOpen: boolean;
@@ -154,16 +156,7 @@ export const ProfessionalRegisterModal: React.FC<ProfessionalRegisterModalProps>
   onSuccess,
   onSwitchToClient
 }) => {
-  const cityNeighborhoods = selectedCity.bairrosPrincipais || selectedCity.bairros || [
-    'Campolim',
-    'Centro',
-    'Mangal',
-    'Trujillo',
-    'Wanel Ville',
-    'Além Ponte',
-    'Vila Hortência',
-    'Santa Rosália'
-  ];
+  const cityNeighborhoods = getCityNeighborhoods(selectedCity);
 
   const getSuggestionsForCategory = (catId: string): string[] => {
     if (CATEGORY_SUGGESTIONS[catId]) return CATEGORY_SUGGESTIONS[catId];
@@ -177,8 +170,9 @@ export const ProfessionalRegisterModal: React.FC<ProfessionalRegisterModalProps>
   const [email, setEmail] = useState('');
   const [categoriaId, setCategoriaId] = useState(categories[0]?.id || 'cat-eletrica');
   const [tituloProfissional, setTituloProfissional] = useState('');
-  const [bairroBase, setBairroBase] = useState(cityNeighborhoods[0] || 'Campolim');
-  const [bairrosAtendidos, setBairrosAtendidos] = useState<string[]>([cityNeighborhoods[0] || 'Campolim']);
+  const [bairroBase, setBairroBase] = useState(cityNeighborhoods.includes('Campolim') ? 'Campolim' : (cityNeighborhoods[0] || 'Centro'));
+  const [bairrosAtendidos, setBairrosAtendidos] = useState<string[]>([cityNeighborhoods.includes('Campolim') ? 'Campolim' : (cityNeighborhoods[0] || 'Centro')]);
+  const [bairroFiltroMulti, setBairroFiltroMulti] = useState('');
   const [atendeTodaCidade, setAtendeTodaCidade] = useState(true);
   const [selectedAvatar, setSelectedAvatar] = useState(PRESET_AVATARS[0].url);
   const [customAvatarUrl, setCustomAvatarUrl] = useState('');
@@ -202,8 +196,10 @@ export const ProfessionalRegisterModal: React.FC<ProfessionalRegisterModalProps>
   useEffect(() => {
     if (isOpen) {
       const firstCat = categories[0]?.id || 'cat-eletrica';
-      const firstNeighborhood =
-        selectedCity.bairrosPrincipais?.[0] || selectedCity.bairros?.[0] || 'Campolim';
+      const allNeighborhoods = getCityNeighborhoods(selectedCity);
+      const firstNeighborhood = allNeighborhoods.includes('Campolim')
+        ? 'Campolim'
+        : allNeighborhoods[0] || 'Centro';
       const firstSuggestion =
         CATEGORY_SUGGESTIONS[firstCat]?.[0] ||
         categories[0]?.servicosPadrao?.[0] ||
@@ -217,6 +213,7 @@ export const ProfessionalRegisterModal: React.FC<ProfessionalRegisterModalProps>
       setTituloProfissional('');
       setBairroBase(firstNeighborhood);
       setBairrosAtendidos([firstNeighborhood]);
+      setBairroFiltroMulti('');
       setAtendeTodaCidade(true);
       setSelectedAvatar(PRESET_AVATARS[0].url);
       setCustomAvatarUrl('');
@@ -635,24 +632,21 @@ export const ProfessionalRegisterModal: React.FC<ProfessionalRegisterModalProps>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Seu Bairro Base em {selectedCity.nome} <span className="text-rose-500">*</span>
                   </label>
-                  <select
+                  <NeighborhoodCombobox
+                    id="pro-bairro-base"
                     value={bairroBase}
-                    onChange={(e) => {
-                      setBairroBase(e.target.value);
-                      if (!bairrosAtendidos.includes(e.target.value)) {
-                        setBairrosAtendidos(prev => [...prev, e.target.value]);
+                    onChange={(selected) => {
+                      setBairroBase(selected);
+                      if (!bairrosAtendidos.includes(selected)) {
+                        setBairrosAtendidos(prev => [...prev, selected]);
                       }
                     }}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-teal-500 outline-hidden"
-                  >
-                    {cityNeighborhoods.map((bairro, idx) => (
-                      <option key={idx} value={bairro}>
-                        {bairro}
-                      </option>
-                    ))}
-                  </select>
+                    neighborhoods={cityNeighborhoods}
+                    placeholder="Digite o bairro ou clique para ver todos..."
+                    required
+                  />
                   <p className="text-[10px] text-slate-400 mt-1">
-                    Utilizado no cálculo de distância do filtro por GPS.
+                    Digite para filtrar rápido ou clique na seta para rolar os bairros de Sorocaba e região.
                   </p>
                 </div>
 
@@ -678,28 +672,91 @@ export const ProfessionalRegisterModal: React.FC<ProfessionalRegisterModalProps>
 
               {/* Bairros adicionais se não atender toda a cidade */}
               {!atendeTodaCidade && (
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    Selecione os bairros que você atende:
-                  </label>
-                  <div className="flex flex-wrap gap-1.5">
-                    {cityNeighborhoods.map((b, idx) => {
-                      const isSelected = bairrosAtendidos.includes(b);
-                      return (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="block text-xs font-semibold text-slate-700">
+                      Selecione os bairros que você atende ({bairrosAtendidos.length} selecionado{bairrosAtendidos.length === 1 ? '' : 's'}):
+                    </label>
+                  </div>
+
+                  {/* Busca rápida ou adicionar bairro personalizado */}
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={bairroFiltroMulti}
+                      onChange={(e) => setBairroFiltroMulti(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && bairroFiltroMulti.trim().length >= 2) {
+                          e.preventDefault();
+                          const clean = bairroFiltroMulti.trim();
+                          if (!bairrosAtendidos.includes(clean)) {
+                            setBairrosAtendidos(prev => [...prev, clean]);
+                          }
+                          setBairroFiltroMulti('');
+                        }
+                      }}
+                      placeholder="Digite o nome do bairro para filtrar ou adicionar..."
+                      className="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-teal-500 outline-hidden"
+                    />
+                    {bairroFiltroMulti.trim().length >= 2 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const clean = bairroFiltroMulti.trim();
+                          if (!bairrosAtendidos.includes(clean)) {
+                            setBairrosAtendidos(prev => [...prev, clean]);
+                          }
+                          setBairroFiltroMulti('');
+                        }}
+                        className="px-3 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold flex items-center gap-1 transition cursor-pointer shrink-0"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Adicionar</span>
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Chips selecionados */}
+                  {bairrosAtendidos.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {bairrosAtendidos.map((b) => (
                         <button
-                          key={idx}
+                          key={`sel-${b}`}
                           type="button"
                           onClick={() => handleToggleNeighborhood(b)}
-                          className={`px-2.5 py-1 rounded-lg text-xs font-medium transition cursor-pointer border ${
-                            isSelected
-                              ? 'bg-teal-600 text-white border-teal-600'
-                              : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
-                          }`}
+                          className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-teal-600 text-white border border-teal-600 inline-flex items-center gap-1 cursor-pointer"
                         >
-                          {b}
+                          <span>{b}</span>
+                          {bairrosAtendidos.length > 1 && <X className="w-3 h-3" />}
                         </button>
-                      );
-                    })}
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Lista rolável filtrada */}
+                  <div className="max-h-36 overflow-y-auto p-2 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-wrap gap-1.5">
+                    {cityNeighborhoods
+                      .filter((b) =>
+                        !bairroFiltroMulti.trim() ||
+                        normalizeText(b).includes(normalizeText(bairroFiltroMulti))
+                      )
+                      .map((b, idx) => {
+                        const isSelected = bairrosAtendidos.includes(b);
+                        return (
+                          <button
+                            key={idx}
+                            type="button"
+                            onClick={() => handleToggleNeighborhood(b)}
+                            className={`px-2.5 py-1 rounded-lg text-xs font-medium transition cursor-pointer border ${
+                              isSelected
+                                ? 'bg-teal-600 text-white border-teal-600'
+                                : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+                            }`}
+                          >
+                            {b}
+                          </button>
+                        );
+                      })}
                   </div>
                 </div>
               )}

@@ -13,6 +13,8 @@ import {
 import { City, Professional, ServiceCategory, User } from '../types.ts';
 import { StorageService } from '../services/storage.ts';
 import { syncServiceRequestToBackend } from '../services/backendSync.ts';
+import { NeighborhoodCombobox } from './NeighborhoodCombobox.tsx';
+import { getCityNeighborhoods } from '../data/sorocabaNeighborhoods.ts';
 
 interface ServiceRequestModalProps {
   isOpen: boolean;
@@ -273,18 +275,14 @@ export const ServiceRequestModal: React.FC<ServiceRequestModalProps> = ({
                 <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
                   Bairro do Atendimento
                 </label>
-                <select
+                <NeighborhoodCombobox
                   id="select-request-bairro"
                   value={bairro}
-                  onChange={(e) => setBairro(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 p-2.5 text-sm bg-white focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
-                >
-                  {(selectedCity.bairrosPrincipais || selectedCity.bairros || []).map((b: string, i: number) => (
-                    <option key={i} value={b}>
-                      {b}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setBairro}
+                  neighborhoods={getCityNeighborhoods(selectedCity)}
+                  placeholder="Digite o bairro ou clique na seta..."
+                  required
+                />
               </div>
             </div>
 

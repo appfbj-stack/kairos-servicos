@@ -16,6 +16,8 @@ import { City, User as UserType } from '../types.ts';
 import { StorageService } from '../services/storage.ts';
 import { syncClientRegistrationToBackend } from '../services/backendSync.ts';
 import { LgpdConsentCheckbox } from './LgpdConsentCheckbox.tsx';
+import { NeighborhoodCombobox } from './NeighborhoodCombobox.tsx';
+import { getCityNeighborhoods } from '../data/sorocabaNeighborhoods.ts';
 
 interface ClientRegisterModalProps {
   isOpen: boolean;
@@ -329,47 +331,18 @@ export const ClientRegisterModal: React.FC<ClientRegisterModalProps> = ({
                 <label className="block text-xs font-bold text-slate-700 mb-1">
                   Seu Bairro em {selectedCity.nome} *
                 </label>
-                {!isCustomBairro ? (
-                  <div className="space-y-1">
-                    <select
-                      id="select-client-neighborhood"
-                      value={bairro}
-                      onChange={(e) => {
-                        if (e.target.value === '__custom__') {
-                          setIsCustomBairro(true);
-                        } else {
-                          setBairro(e.target.value);
-                        }
-                      }}
-                      className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 bg-white"
-                    >
-                      {selectedCity.bairros.map((b) => (
-                        <option key={b} value={b}>
-                          {b}
-                        </option>
-                      ))}
-                      <option value="__custom__">+ Outro Bairro não listado</option>
-                    </select>
-                  </div>
-                ) : (
-                  <div className="flex gap-2">
-                    <input
-                      id="input-client-custom-neighborhood"
-                      type="text"
-                      placeholder="Digite o nome do seu bairro"
-                      value={customBairro}
-                      onChange={(e) => setCustomBairro(e.target.value)}
-                      className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setIsCustomBairro(false)}
-                      className="px-2 text-xs text-slate-500 hover:text-slate-800"
-                    >
-                      Voltar
-                    </button>
-                  </div>
-                )}
+                <NeighborhoodCombobox
+                  id="select-client-neighborhood"
+                  value={isCustomBairro ? customBairro : bairro}
+                  onChange={(val) => {
+                    setIsCustomBairro(false);
+                    setCustomBairro('');
+                    setBairro(val);
+                  }}
+                  neighborhoods={getCityNeighborhoods(selectedCity)}
+                  placeholder="Digite seu bairro ou clique na seta..."
+                  required
+                />
                 <span className="text-[10px] text-slate-400">
                   Usado para ordenar prestadores por proximidade
                 </span>

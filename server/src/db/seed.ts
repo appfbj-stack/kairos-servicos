@@ -22,14 +22,32 @@ import {
 } from './schema.ts';
 
 const BAIRROS_SOROCABA = [
-  'Centro', 'Jardim América', 'Vila Helena', 'Campolim', 'Alto da Boa Vista',
-  'Jardim Vergueiro', 'Parque Campolim', 'Vila Progresso', 'Jardim Faculdade',
-  'Wanel Ville', 'Vila Hortência', 'Jardim Saira', 'Jardim Residencial Tivoli Park',
-  'Parque Esmeralda', 'Jardim dos Estados', 'Vila Nova Sorocaba', 'Éden',
-  'Cajuru do Sul', 'Brigadeiro Tobias', 'Vila Sabiá', 'Jardim Botânico',
-  'Jardim das Flores', 'Parque São Bento', 'Vila Yolanda', 'Vila Santana',
-  'Jardim Luciana', 'Aparecidinha', 'Vila Independência', 'Jardim Ipanema',
-  'Mangal',
+  'Centro', 'Campolim', 'Wanel Ville', 'Éden', 'Zona Industrial',
+  'Além Linha', 'Além Ponte', 'Alto da Boa Vista', 'Aparecidinha', 'Árvore Grande',
+  'Bairro dos Morros', 'Barcelona', 'Brigadeiro Tobias', 'Cajuru do Sul', 'Central Parque',
+  'Cerrado', 'Cidade Jardim', 'Ipanema Ville', 'Ipiranga', 'Itavuvu',
+  'Jardim Abaeté', 'Jardim Aeroporto', 'Jardim América', 'Jardim Ana Maria', 'Jardim Bandeirantes',
+  'Jardim Bela Vista', 'Jardim Botânico', 'Jardim Brasilândia', 'Jardim Califórnia', 'Jardim das Flores',
+  'Jardim do Paço', 'Jardim dos Estados', 'Jardim Emília', 'Jardim Europa', 'Jardim Faculdade',
+  'Jardim Gonçalves', 'Jardim Guadalajara', 'Jardim Guanabara', 'Jardim Iguatemi', 'Jardim Ipanema',
+  'Jardim Itália', 'Jardim Leocádia', 'Jardim Luciana', 'Jardim Maria Antônia Prado', 'Jardim Maria do Carmo',
+  'Jardim Maria Eugênia', 'Jardim Nova Esperança', 'Jardim Novo Horizonte', 'Jardim Pagliato', 'Jardim Paulista',
+  'Jardim Paulistano', 'Jardim Piazza di Roma', 'Jardim Piratininga', 'Jardim Planalto', 'Jardim Portal da Colina',
+  'Jardim Prestes de Barros', 'Jardim Refúgio', 'Jardim Residencial Tivoli Park', 'Jardim Saira', 'Jardim Santa Bárbara',
+  'Jardim Santa Catarina', 'Jardim Santa Cecília', 'Jardim Santa Marina', 'Jardim São Camilo', 'Jardim São Conrado',
+  'Jardim São Guilherme', 'Jardim São Paulo', 'Jardim Simus', 'Jardim Tatiana', 'Jardim Vera Cruz',
+  'Jardim Vergueiro', 'Jardim Zulmira', 'Lago Azul', 'Laranjeiras', 'Mangal',
+  'Mineirão', 'Parada do Alto', 'Parque Campolim', 'Parque das Laranjeiras', 'Parque das Paineiras',
+  'Parque Esmeralda', 'Parque Manchester', 'Parque Ouro Fino', 'Parque São Bento', 'Parque Três Meninos',
+  'Parque Vitória Régia', 'Pinheiros', 'Retiro São João', 'Santa Rosália', 'Trujillo',
+  'Vila Adélia', 'Vila Angélica', 'Vila Assis', 'Vila Barão', 'Vila Carol',
+  'Vila Carvalho', 'Vila dos Ingleses', 'Vila Fiori', 'Vila Formosa', 'Vila Gabriel',
+  'Vila Haro', 'Vila Helena', 'Vila Hortência', 'Vila Independência', 'Vila Jardini',
+  'Vila João Romão', 'Vila Leão', 'Vila Lucy', 'Vila Mineirão', 'Vila Nova Sorocaba',
+  'Vila Progresso', 'Vila Rica', 'Vila Sabiá', 'Vila Santa Rita', 'Vila Santana',
+  'Vila Trujillo', 'Vila Yolanda', 'Vila Zacarias',
+  'Votorantim (Região)', 'Araçoiaba da Serra (Região)', 'Salto de Pirapora (Região)',
+  'Itu (Região)', 'Salto (Região)', 'Iperó (Região)', 'Porto Feliz (Região)', 'Piedade (Região)',
 ];
 
 const CATEGORIAS_PADRAO = [
@@ -126,16 +144,18 @@ async function main() {
 
   // ---------- Bairros ----------
   const existingBairros = await db.select().from(neighborhoods).where(eq(neighborhoods.cityId, sorocabaId));
-  if (existingBairros.length === 0) {
+  const existingNames = new Set(existingBairros.map((b) => b.nome.toLowerCase()));
+  const missingBairros = BAIRROS_SOROCABA.filter((nome) => !existingNames.has(nome.toLowerCase()));
+  if (missingBairros.length > 0) {
     await db.insert(neighborhoods).values(
-      BAIRROS_SOROCABA.map((nome, i) => ({
+      missingBairros.map((nome, i) => ({
         cityId: sorocabaId,
         nome,
-        principal: i < 5, // 5 primeiros marcados como principais
+        principal: existingBairros.length === 0 && i < 5,
       })),
     );
     // eslint-disable-next-line no-console
-    console.log(`[seed] ✓ ${BAIRROS_SOROCABA.length} bairros de Sorocaba inseridos`);
+    console.log(`[seed] ✓ ${missingBairros.length} novos bairros de Sorocaba e região inseridos`);
   } else {
     // eslint-disable-next-line no-console
     console.log(`[seed] · ${existingBairros.length} bairros já existem, pulando`);

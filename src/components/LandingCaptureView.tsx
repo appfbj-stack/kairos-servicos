@@ -20,6 +20,8 @@ import {
   syncProfessionalRegistrationToBackend,
 } from '../services/backendSync.ts';
 import { LgpdConsentCheckbox } from './LgpdConsentCheckbox.tsx';
+import { NeighborhoodCombobox } from './NeighborhoodCombobox.tsx';
+import { getCityNeighborhoods } from '../data/sorocabaNeighborhoods.ts';
 
 import heroProImg from '../assets/images/lp_hero_pro_1797670427077.jpg';
 import heroClientImg from '../assets/images/lp_hero_client_1797670427125.jpg';
@@ -58,10 +60,7 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
   const [heroImgFailed, setHeroImgFailed] = useState(false);
   const [tradesImgFailed, setTradesImgFailed] = useState(false);
 
-  const cityNeighborhoods =
-    selectedCity.bairrosPrincipais && selectedCity.bairrosPrincipais.length > 0
-      ? selectedCity.bairrosPrincipais
-      : selectedCity.bairros || ['Campolim', 'Centro', 'Wanel Ville', 'Trujillo'];
+  const cityNeighborhoods = getCityNeighborhoods(selectedCity);
 
   // Professional form state
   const [proNome, setProNome] = useState('');
@@ -996,18 +995,14 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
                             <label htmlFor="lp-pro-bairro" className="block text-xs font-semibold text-slate-700 mb-1.5">
                               Bairro base em {selectedCity.nome} *
                             </label>
-                            <select
+                            <NeighborhoodCombobox
                               id="lp-pro-bairro"
                               value={proBairroBase}
-                              onChange={(e) => setProBairroBase(e.target.value)}
-                              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-600"
-                            >
-                              {cityNeighborhoods.map(b => (
-                                <option key={b} value={b}>
-                                  {b}
-                                </option>
-                              ))}
-                            </select>
+                              onChange={setProBairroBase}
+                              neighborhoods={cityNeighborhoods}
+                              placeholder="Digite o bairro ou clique na seta..."
+                              required
+                            />
                           </div>
 
                           <label className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white cursor-pointer">
@@ -1244,44 +1239,18 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
                             <label htmlFor="lp-cli-bairro" className="block text-xs font-semibold text-slate-700 mb-1.5">
                               Seu bairro em {selectedCity.nome} *
                             </label>
-                            {!cliIsCustomBairro ? (
-                              <select
-                                id="lp-cli-bairro"
-                                value={cliBairro}
-                                onChange={(e) => {
-                                  if (e.target.value === '__custom__') {
-                                    setCliIsCustomBairro(true);
-                                  } else {
-                                    setCliBairro(e.target.value);
-                                  }
-                                }}
-                                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-600"
-                              >
-                                {cityNeighborhoods.map(b => (
-                                  <option key={b} value={b}>
-                                    {b}
-                                  </option>
-                                ))}
-                                <option value="__custom__">+ Outro bairro</option>
-                              </select>
-                            ) : (
-                              <div className="flex gap-2">
-                                <input
-                                  type="text"
-                                  value={cliCustomBairro}
-                                  onChange={(e) => setCliCustomBairro(e.target.value)}
-                                  placeholder="Digite seu bairro"
-                                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-600"
-                                />
-                                <button
-                                  type="button"
-                                  onClick={() => setCliIsCustomBairro(false)}
-                                  className="px-2.5 text-xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer"
-                                >
-                                  Voltar
-                                </button>
-                              </div>
-                            )}
+                            <NeighborhoodCombobox
+                              id="lp-cli-bairro"
+                              value={cliIsCustomBairro ? cliCustomBairro : cliBairro}
+                              onChange={(val) => {
+                                setCliIsCustomBairro(false);
+                                setCliCustomBairro('');
+                                setCliBairro(val);
+                              }}
+                              neighborhoods={cityNeighborhoods}
+                              placeholder="Digite seu bairro ou clique na seta..."
+                              required
+                            />
                           </div>
 
                           <div>

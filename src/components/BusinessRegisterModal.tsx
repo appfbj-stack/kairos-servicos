@@ -18,6 +18,8 @@ import { ListingsApi, PlansApi, type PlanCatalogItem } from '../services/api.ts'
 import { syncBusinessRegistrationToBackend } from '../services/backendSync.ts';
 import { StorageService } from '../services/storage.ts';
 import { LgpdConsentCheckbox } from './LgpdConsentCheckbox.tsx';
+import { NeighborhoodCombobox } from './NeighborhoodCombobox.tsx';
+import { getCityNeighborhoods } from '../data/sorocabaNeighborhoods.ts';
 
 interface BusinessRegisterModalProps {
   isOpen: boolean;
@@ -329,17 +331,14 @@ export const BusinessRegisterModal: React.FC<BusinessRegisterModalProps> = ({
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Bairro *</label>
-                  <select
+                  <NeighborhoodCombobox
+                    id="business-bairro"
                     value={bairro}
-                    onChange={(e) => setBairro(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white"
-                  >
-                    {selectedCity.bairros.map((b) => (
-                      <option key={b} value={b}>
-                        {b}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={setBairro}
+                    neighborhoods={getCityNeighborhoods(selectedCity)}
+                    placeholder="Digite o bairro da loja ou clique na seta..."
+                    required
+                  />
                 </div>
               </div>
 
