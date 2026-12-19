@@ -122,7 +122,7 @@ export function AdminBackendPanel() {
               required
               value={adminEmail}
               onChange={(e) => setAdminEmail(e.target.value)}
-              placeholder="admin@kairostecnologia.com.br"
+              placeholder="admin@kairostecnologia.cloud"
               className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
             />
           </div>

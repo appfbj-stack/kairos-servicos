@@ -7,7 +7,7 @@
 #   - api         (127.0.0.1:3051) — backend Express
 #   - web         (127.0.0.1:3052) — frontend Vite servido via `serve`
 #
-# Domínio público: https://servicos.kairostecnologia.com.br
+# Domínio público: https://servicos.kairostecnologia.cloud
 # Caddy (no host) roteia:
 #   /api/*     → 127.0.0.1:3051
 #   /uploads/* → 127.0.0.1:9051
@@ -96,11 +96,11 @@ services:
       PORT: 3051
       DATABASE_URL: postgres://kairos_servicos:${KAIROS_SERVICOS_DB_PASS}@pg:5432/kairos_servicos
       JWT_SECRET: ${KAIROS_SERVICOS_JWT_SECRET}
-      CORS_ORIGIN: https://${KAIROS_SERVICOS_DOMAIN:-servicos.kairostecnologia.com.br}
+      CORS_ORIGIN: https://${KAIROS_SERVICOS_DOMAIN:-servicos.kairostecnologia.cloud}
       LOG_LEVEL: info
       PIX_KEY: ${PIX_KEY:-02598018796}
       PIX_KEY_TYPE: ${PIX_KEY_TYPE:-cpf}
-      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@kairostecnologia.com.br}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@kairostecnologia.cloud}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD}
       # MinIO / S3
       S3_ENDPOINT: http://minio:9000
@@ -108,7 +108,7 @@ services:
       S3_BUCKET: ${KAIROS_SERVICOS_MINIO_BUCKET}
       S3_ACCESS_KEY: ${KAIROS_SERVICOS_MINIO_ROOT_USER}
       S3_SECRET_KEY: ${KAIROS_SERVICOS_MINIO_ROOT_PASSWORD}
-      S3_PUBLIC_URL: ${KAIROS_SERVICOS_MINIO_PUBLIC_URL:-https://servicos.kairostecnologia.com.br/uploads}
+      S3_PUBLIC_URL: ${KAIROS_SERVICOS_MINIO_PUBLIC_URL:-https://servicos.kairostecnologia.cloud/uploads}
     ports:
       - "127.0.0.1:${KAIROS_SERVICOS_API_PORT:-3051}:3051"
     networks:
@@ -129,7 +129,7 @@ services:
       context: .
       dockerfile: Dockerfile.web
       args:
-        VITE_API_URL: https://${KAIROS_SERVICOS_DOMAIN:-servicos.kairostecnologia.com.br}/api
+        VITE_API_URL: https://${KAIROS_SERVICOS_DOMAIN:-servicos.kairostecnologia.cloud}/api
     container_name: kairos-servicos-web
     restart: unless-stopped
     depends_on:
