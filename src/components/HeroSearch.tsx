@@ -168,15 +168,15 @@ export const HeroSearch: React.FC<HeroSearchProps> = ({
             />
           </div>
 
-          <div className="flex items-center gap-2 w-full sm:w-auto">
+          <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
             {onOpenNearMe && (
               <button
                 type="button"
                 onClick={onOpenNearMe}
-                className="w-full sm:w-auto px-3.5 py-3 rounded-xl bg-slate-900/90 hover:bg-slate-900 text-teal-300 font-bold text-xs sm:text-sm transition flex items-center justify-center gap-1.5 border border-teal-500/30 cursor-pointer shadow-xs shrink-0"
+                className="w-full sm:w-auto px-3 py-3 rounded-xl bg-slate-900/90 hover:bg-slate-900 text-teal-300 font-bold text-xs sm:text-sm transition flex items-center justify-center gap-1.5 border border-teal-500/30 cursor-pointer shadow-xs"
                 title="Filtrar por proximidade GPS"
               >
-                <Navigation className="w-4 h-4 text-amber-300" />
+                <Navigation className="w-4 h-4 text-amber-300 shrink-0" />
                 <span className="whitespace-nowrap">Perto de mim</span>
               </button>
             )}
@@ -184,10 +184,10 @@ export const HeroSearch: React.FC<HeroSearchProps> = ({
             <button
               id="btn-hero-search-submit"
               type="submit"
-              className="w-full sm:w-auto px-6 py-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm transition flex items-center justify-center gap-2 shadow-md shadow-teal-600/30 cursor-pointer"
+              className="w-full sm:w-auto px-4 sm:px-6 py-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs sm:text-sm transition flex items-center justify-center gap-1.5 sm:gap-2 shadow-md shadow-teal-600/30 cursor-pointer"
             >
               <span>Encontrar</span>
-              <ArrowRight className="w-4 h-4" />
+              <ArrowRight className="w-4 h-4 shrink-0" />
             </button>
           </div>
         </form>
