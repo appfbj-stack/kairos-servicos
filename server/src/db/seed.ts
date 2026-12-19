@@ -45,6 +45,15 @@ const CATEGORIAS_PADRAO = [
   { nome: 'Manicure e Pedicure', icone: 'Hand', descricao: 'Cuidados com unhas.' },
   { nome: 'Cabeleireira', icone: 'Scissors', descricao: 'Corte, coloração e tratamentos.' },
   { nome: 'Borracharia', icone: 'Circle', descricao: 'Pneus, alinhamento e balanceamento.' },
+  { nome: 'Pet Shop', icone: 'PawPrint', descricao: 'Banho, tosa, rações e acessórios para pets.' },
+  { nome: 'Loja de Celular e Assistência', icone: 'Smartphone', descricao: 'Venda de celulares, capinhas, películas e conserto.' },
+  { nome: 'Restaurante e Lanchonete', icone: 'UtensilsCrossed', descricao: 'Refeições, lanches, delivery e marmitex.' },
+  { nome: 'Farmácia e Saúde', icone: 'HeartPulse', descricao: 'Medicamentos, perfumaria e cuidados com a saúde.' },
+  { nome: 'Materiais de Construção', icone: 'Hammer', descricao: 'Ferragens, tintas, elétrica, hidráulica e materiais.' },
+  { nome: 'Auto Peças e Acessórios', icone: 'Car', descricao: 'Peças automotivas, baterias e acessórios.' },
+  { nome: 'Supermercado e Empório', icone: 'ShoppingBag', descricao: 'Mercado de bairro, hortifruti e conveniência.' },
+  { nome: 'Moda e Roupas', icone: 'Shirt', descricao: 'Vestuário, calçados e acessórios locais.' },
+  { nome: 'Comércio em Geral', icone: 'Store', descricao: 'Lojas, serviços comerciais e estabelecimentos do bairro.' },
 ];
 
 const DEFAULT_SETTINGS: Array<{ key: string; value: unknown; descricao: string }> = [

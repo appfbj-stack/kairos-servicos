@@ -18,6 +18,8 @@ import { asyncHandler } from '../middleware/error.ts';
 import {
   buildPrefilledCheckoutUrl,
   FREE_CREDITS_ON_SIGNUP,
+  getAllCaktoPlansCatalog,
+  getBusinessPlanCatalogItem,
   getSubscriptionPlansCatalog,
   parseCaktoEvent,
   resolvePlanFromCaktoEvent,
@@ -47,10 +49,27 @@ router.get(
       caktoConfigured: Boolean(plan.checkoutUrl),
     }));
 
+    const business = getBusinessPlanCatalogItem();
+    const businessPlan = {
+      slug: business.slug,
+      name: business.name,
+      tagline: business.tagline,
+      description: business.description,
+      priceMonthly: business.priceMonthly,
+      creditsPerMonth: business.creditsPerMonth,
+      popular: business.popular,
+      badge: business.badge ?? null,
+      bannerUrl: business.bannerUrl,
+      features: business.features,
+      checkoutUrl: buildPrefilledCheckoutUrl(business.checkoutUrl, req.user),
+      caktoConfigured: Boolean(business.checkoutUrl),
+    };
+
     return res.json({
       freeCreditsOnSignup: FREE_CREDITS_ON_SIGNUP,
       provider: 'cakto',
       plans,
+      businessPlan,
     });
   }),
 );
@@ -133,7 +152,7 @@ router.post(
         .where(eq(listings.userId, userId))
         .limit(1);
 
-      const catalog = getSubscriptionPlansCatalog();
+      const catalog = getAllCaktoPlansCatalog();
       const matchedPlan = resolvePlanFromCaktoEvent(catalog, event);
 
       if (event.action === 'activate') {
@@ -146,6 +165,7 @@ router.post(
         }
 
         const periodEnd = event.currentPeriodEnd ?? new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+        const isBusinessPlan = matchedPlan.targetRole === 'empresa' || listing?.tipo === 'empresa';
 
         await tx
           .insert(caktoSubscriptions)
@@ -179,37 +199,60 @@ router.post(
           });
 
         if (listing) {
-          await tx
-            .update(listings)
-            .set({
-              creditos: sql`${listings.creditos} + ${matchedPlan.creditsPerMonth}`,
-              creditosExpiraEm: periodEnd,
-              planoAtual: matchedPlan.slug,
-              planoStatus: 'ativo',
-              atualizadoEm: new Date(),
-            })
-            .where(eq(listings.id, listing.id));
+          if (isBusinessPlan) {
+            await tx
+              .update(listings)
+              .set({
+                status: 'ativo',
+                anuncioAtivo: true,
+                anuncioExpiraEm: periodEnd,
+                motivoStatus: null,
+                atualizadoEm: new Date(),
+              })
+              .where(eq(listings.id, listing.id));
+          } else {
+            await tx
+              .update(listings)
+              .set({
+                creditos: sql`${listings.creditos} + ${matchedPlan.creditsPerMonth}`,
+                creditosExpiraEm: periodEnd,
+                planoAtual: matchedPlan.slug as 'basico_20' | 'profissional_50' | 'premium_80',
+                planoStatus: 'ativo',
+                atualizadoEm: new Date(),
+              })
+              .where(eq(listings.id, listing.id));
+          }
         }
 
         await tx.insert(auditLogs).values({
           tipo: 'pagamento',
-          acao: `Cakto ${event.eventType}: ${matchedPlan.name} (+${matchedPlan.creditsPerMonth} créditos)`,
+          acao: isBusinessPlan
+            ? `Cakto ${event.eventType}: ${matchedPlan.name} (anúncio ativado)`
+            : `Cakto ${event.eventType}: ${matchedPlan.name} (+${matchedPlan.creditsPerMonth} créditos)`,
           usuarioId: userId,
           usuarioNome: event.customerName ?? event.customerEmail ?? 'Cakto',
           detalhes: {
             eventId: event.eventId,
             planSlug: matchedPlan.slug,
-            creditsAdded: matchedPlan.creditsPerMonth,
+            isBusinessPlan,
+            creditsAdded: isBusinessPlan ? 0 : matchedPlan.creditsPerMonth,
             listingId: listing?.id ?? null,
           },
         });
 
         logger.info(
-          { userId, listingId: listing?.id, plan: matchedPlan.slug, creditsAdded: matchedPlan.creditsPerMonth },
-          '[webhooks/cakto] créditos liberados automaticamente',
+          { userId, listingId: listing?.id, plan: matchedPlan.slug, isBusinessPlan, creditsAdded: matchedPlan.creditsPerMonth },
+          isBusinessPlan
+            ? '[webhooks/cakto] anúncio de loja ativado automaticamente'
+            : '[webhooks/cakto] créditos liberados automaticamente',
         );
 
-        return { activated: true as const, plan: matchedPlan.slug, creditsAdded: matchedPlan.creditsPerMonth };
+        return {
+          activated: true as const,
+          plan: matchedPlan.slug,
+          isBusinessPlan,
+          creditsAdded: isBusinessPlan ? 0 : matchedPlan.creditsPerMonth,
+        };
       }
 
       if (event.action === 'mark_late' || event.action === 'pause' || event.action === 'cancel' || event.action === 'refund') {
@@ -228,13 +271,26 @@ router.post(
           .where(eq(caktoSubscriptions.userId, userId));
 
         if (listing) {
-          await tx
-            .update(listings)
-            .set({
-              planoStatus: event.action === 'mark_late' ? 'aviso_vencimento' : 'expirado',
-              atualizadoEm: new Date(),
-            })
-            .where(eq(listings.id, listing.id));
+          if (listing.tipo === 'empresa') {
+            // Bloqueio imediato para lojas inadimplentes/canceladas
+            await tx
+              .update(listings)
+              .set({
+                status: 'bloqueado',
+                anuncioAtivo: false,
+                motivoStatus: `Mensalidade da loja ${subStatus} na Cakto`,
+                atualizadoEm: new Date(),
+              })
+              .where(eq(listings.id, listing.id));
+          } else {
+            await tx
+              .update(listings)
+              .set({
+                planoStatus: event.action === 'mark_late' ? 'aviso_vencimento' : 'expirado',
+                atualizadoEm: new Date(),
+              })
+              .where(eq(listings.id, listing.id));
+          }
         }
 
         await tx.insert(auditLogs).values({

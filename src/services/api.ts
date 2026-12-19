@@ -191,7 +191,7 @@ export const SettingsApi = {
 
 // ===== Planos & Assinatura Cakto =====
 export interface PlanCatalogItem {
-  slug: 'basico_20' | 'profissional_50' | 'premium_80';
+  slug: 'basico_20' | 'profissional_50' | 'premium_80' | 'loja_mensal_30';
   name: string;
   tagline: string;
   description: string;
@@ -211,6 +211,7 @@ export const PlansApi = {
       freeCreditsOnSignup: number;
       provider: 'cakto';
       plans: PlanCatalogItem[];
+      businessPlan?: PlanCatalogItem;
     }>('GET', '/plans'),
 };
 

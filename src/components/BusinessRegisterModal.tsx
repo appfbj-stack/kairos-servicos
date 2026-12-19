@@ -1,27 +1,22 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
-  X,
-  Store,
+  ArrowRight,
+  Check,
+  CheckCircle2,
+  ChevronLeft,
+  ExternalLink,
+  Image as ImageIcon,
   MapPin,
   Phone,
-  MessageCircle,
-  Clock,
-  CheckCircle,
-  Sparkles,
-  QrCode,
-  Copy,
-  Check,
   ShieldCheck,
-  HelpCircle,
-  Camera,
-  Layers,
-  ArrowRight,
-  ChevronLeft
+  Store,
+  Upload,
+  X,
 } from 'lucide-react';
-import { Business, ServiceCategory, City } from '../types.ts';
-import { StorageService } from '../services/storage.ts';
+import { Business, City, ServiceCategory } from '../types.ts';
+import { ListingsApi, PlansApi, type PlanCatalogItem } from '../services/api.ts';
 import { syncBusinessRegistrationToBackend } from '../services/backendSync.ts';
-import { generatePixPayload, generatePixQRCodeDataURL, DEFAULT_PIX_CONFIG } from '../utils/pix.ts';
+import { StorageService } from '../services/storage.ts';
 
 interface BusinessRegisterModalProps {
   isOpen: boolean;
@@ -31,668 +26,463 @@ interface BusinessRegisterModalProps {
   onSuccess: (newBusiness: Business) => void;
 }
 
+const DEFAULT_STORE_PLAN: PlanCatalogItem = {
+  slug: 'loja_mensal_30',
+  name: 'Plano Loja & Comércio Local',
+  tagline: 'Divulgue sua loja com logotipo, telefone, WhatsApp e mapa',
+  description:
+    'Apareça na vitrine e no carrossel de propaganda do Kairós Serviços para clientes do seu bairro e cidade ligarem ou traçarem rota até a sua loja.',
+  priceMonthly: 30,
+  creditsPerMonth: 0,
+  popular: true,
+  badge: 'Comércio Local',
+  bannerUrl: '/plans/plan-loja.jpg',
+  features: [
+    'Logotipo, nome, endereço e telefone/WhatsApp em destaque',
+    'Botões diretos: Ligar, WhatsApp e Como Chegar (Google Maps)',
+    'Ativação automática após pagamento na Cakto',
+    'Sem fidelidade — bloqueio automático se não renovar',
+  ],
+  checkoutUrl: null,
+  caktoConfigured: false,
+};
+
 export const BusinessRegisterModal: React.FC<BusinessRegisterModalProps> = ({
   isOpen,
   onClose,
   categories,
   selectedCity,
-  onSuccess
+  onSuccess,
 }) => {
-  const [step, setStep] = useState<'form' | 'payment' | 'done'>('form');
+  const [step, setStep] = useState<'form' | 'checkout' | 'done'>('form');
+  const [storePlan, setStorePlan] = useState<PlanCatalogItem>(DEFAULT_STORE_PLAN);
 
   // Form states
   const [nome, setNome] = useState('');
-  const [categoriaId, setCategoriaId] = useState(categories[0]?.id || 'cat-comercio');
-  const [bairro, setBairro] = useState(selectedCity.bairros[0] || 'Campolim');
+  const [email, setEmail] = useState('');
+  const [categoriaId, setCategoriaId] = useState(categories[0]?.id || '');
+  const [bairro, setBairro] = useState(selectedCity.bairros[0] || 'Centro');
   const [endereco, setEndereco] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
   const [telefone, setTelefone] = useState('');
-  const [horarioAtendimento, setHorarioAtendimento] = useState('Segunda a Sexta: 08h às 18h | Sábado: 08h às 13h');
+  const [horarioAtendimento, setHorarioAtendimento] = useState('Seg a Sex: 08h às 18h | Sáb: 08h às 13h');
   const [descricao, setDescricao] = useState('');
-  const [servicosStr, setServicosStr] = useState('');
-  const [fotoUrl, setFotoUrl] = useState('');
-  const [planoTaxa, setPlanoTaxa] = useState<'comercial' | 'carrossel'>('carrossel');
+  const [logoFile, setLogoFile] = useState<File | null>(null);
+  const [logoPreview, setLogoPreview] = useState<string>('');
   const [formError, setFormError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [checkoutNotice, setCheckoutNotice] = useState<string | null>(null);
 
-  // PIX states
-  const [copiedKey, setCopiedKey] = useState(false);
-  const [copiedPayload, setCopiedPayload] = useState(false);
-  const [qrCodeUrl, setQrCodeUrl] = useState<string>('');
-  const [pixPayload, setPixPayload] = useState<string>('');
-  const [isProcessingPayment, setIsProcessingPayment] = useState(false);
-  const [registeredBusiness, setRegisteredBusiness] = useState<Business | null>(null);
-
-  const valorTaxa = planoTaxa === 'carrossel' ? 49.90 : 29.90;
-  const cpfChave = DEFAULT_PIX_CONFIG.chavePix;
-
-  // Sample quick photo presets for ease of registration
-  const samplePhotos = [
-    { label: 'Loja Geral', url: 'https://images.unsplash.com/photo-1503376780353-7e6692767b70?w=600&auto=format&fit=crop&q=80' },
-    { label: 'Materiais/Obras', url: 'https://images.unsplash.com/photo-1589939705384-5185137a7f0f?w=600&auto=format&fit=crop&q=80' },
-    { label: 'Alimentação', url: 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=600&auto=format&fit=crop&q=80' },
-    { label: 'Autopeças/Oficina', url: 'https://images.unsplash.com/photo-1486006920555-c77dce18193b?w=600&auto=format&fit=crop&q=80' },
-    { label: 'Pet Shop', url: 'https://images.unsplash.com/photo-1548767797-d8c844163c4c?w=600&auto=format&fit=crop&q=80' }
-  ];
-
-  // Reset form state whenever modal opens
   useEffect(() => {
-    if (isOpen) {
-      setStep('form');
-      setNome('');
-      setCategoriaId(categories[0]?.id || 'cat-comercio');
-      setBairro(selectedCity.bairros[0] || 'Campolim');
-      setEndereco('');
-      setWhatsapp('');
-      setTelefone('');
-      setHorarioAtendimento('Segunda a Sexta: 08h às 18h | Sábado: 08h às 13h');
-      setDescricao('');
-      setServicosStr('');
-      setFotoUrl('');
-      setPlanoTaxa('carrossel');
-      setFormError('');
-      setCopiedKey(false);
-      setCopiedPayload(false);
-      setIsProcessingPayment(false);
-      setRegisteredBusiness(null);
-    }
-  }, [isOpen, selectedCity, categories]);
+    if (!isOpen) return;
+    setStep('form');
+    setNome('');
+    setEmail('');
+    setCategoriaId(categories[0]?.id || '');
+    setBairro(selectedCity.bairros[0] || 'Centro');
+    setEndereco('');
+    setWhatsapp('');
+    setTelefone('');
+    setHorarioAtendimento('Seg a Sex: 08h às 18h | Sáb: 08h às 13h');
+    setDescricao('');
+    setLogoFile(null);
+    setLogoPreview('');
+    setFormError('');
+    setSubmitting(false);
+    setCheckoutNotice(null);
 
-  // Update PIX payload when switching to payment step or changing plan
-  useEffect(() => {
-    if (isOpen && step === 'payment') {
-      const payload = generatePixPayload({
-        chavePix: cpfChave,
-        nomeRecebedor: 'FERNANDO BORGES',
-        cidade: selectedCity.nome.toUpperCase(),
-        valor: valorTaxa,
-        txid: `BIZ${Date.now().toString().slice(-6)}`
-      });
-      setPixPayload(payload);
-
-      generatePixQRCodeDataURL(payload).then((url) => {
-        setQrCodeUrl(url);
-      });
-    }
-  }, [isOpen, step, valorTaxa, cpfChave, selectedCity.nome]);
+    void PlansApi.list()
+      .then((res) => {
+        if (res.businessPlan) setStorePlan(res.businessPlan);
+      })
+      .catch(() => setStorePlan(DEFAULT_STORE_PLAN));
+  }, [isOpen, categories, selectedCity]);
 
   if (!isOpen) return null;
 
-  const handleCopyKey = () => {
-    navigator.clipboard.writeText(cpfChave);
-    setCopiedKey(true);
-    setTimeout(() => setCopiedKey(false), 2000);
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      setFormError('A logotipo deve ter no máximo 5 MB.');
+      return;
+    }
+    setLogoFile(file);
+    setLogoPreview(URL.createObjectURL(file));
+    setFormError('');
   };
 
-  const handleCopyPayload = () => {
-    navigator.clipboard.writeText(pixPayload);
-    setCopiedPayload(true);
-    setTimeout(() => setCopiedPayload(false), 2000);
-  };
-
-  const handleProceedToPayment = (e: React.FormEvent) => {
+  const handleNextStep = (e: React.FormEvent) => {
     e.preventDefault();
     setFormError('');
-    if (!nome.trim()) {
-      setFormError('Por favor, informe o nome da sua empresa ou comércio.');
+    if (!nome.trim() || nome.trim().length < 2) {
+      setFormError('Informe o nome da sua loja ou comércio.');
+      return;
+    }
+    if (!email.trim() || !email.includes('@')) {
+      setFormError('Informe um e-mail válido (usado na Cakto para liberar sua loja automaticamente).');
       return;
     }
     const cleanWhats = whatsapp.replace(/\D/g, '');
     if (cleanWhats.length < 10) {
-      setFormError('Por favor, informe um WhatsApp comercial válido com DDD para os clientes entrarem em contato.');
+      setFormError('Informe um telefone/WhatsApp válido com DDD (ex: 15 99999-8888).');
       return;
     }
-    setStep('payment');
+    if (!endereco.trim()) {
+      setFormError('Informe o endereço completo da loja para o botão de rota no Google Maps.');
+      return;
+    }
+    setStep('checkout');
   };
 
-  const handleConfirmPixPayment = async () => {
-    setIsProcessingPayment(true);
-
+  const handleRegisterAndGoToCakto = async () => {
+    setSubmitting(true);
+    setFormError('');
     try {
-      const parsedServices = servicosStr
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean);
-      const finalServices =
-        parsedServices.length > 0
-          ? parsedServices
-          : ['Atendimento no Balcão', 'Entrega a Domicílio', 'Orçamento via WhatsApp'];
-      const finalEndereco = endereco.trim() || `Bairro ${bairro}, ${selectedCity.nome} - ${selectedCity.estado}`;
-      const finalDescricao = descricao.trim() || `Comércio tradicional no bairro ${bairro}, com atendimento ágil e especializado.`;
+      const cleanWhats = whatsapp.replace(/\D/g, '');
+      const cleanTel = (telefone.trim() || whatsapp.trim()).replace(/\D/g, '');
+      const finalEndereco = `${endereco.trim()} - ${bairro}, ${selectedCity.nome}/${selectedCity.estado}`;
+      const finalDescricao =
+        descricao.trim() ||
+        `${nome.trim()} em ${bairro}, ${selectedCity.nome}. Clique para ligar, chamar no WhatsApp ou ver a rota no mapa.`;
 
-      await syncBusinessRegistrationToBackend({
+      let uploadedLogoUrl = logoPreview;
+      const backendCreated = await syncBusinessRegistrationToBackend({
         nome: nome.trim(),
-        whatsapp: whatsapp.replace(/\D/g, ''),
-        telefone: (telefone.trim() || whatsapp.trim()).replace(/\D/g, ''),
+        email: email.trim().toLowerCase(),
+        whatsapp: cleanWhats,
+        telefone: cleanTel,
         categoriaId,
         cidadeId: selectedCity.id,
         endereco: finalEndereco,
         descricao: finalDescricao,
-        servicos: finalServices,
-      }).catch((err) => console.warn('[BusinessRegisterModal] sync backend falhou:', err));
+        servicos: [bairro, 'Atendimento Presencial', 'WhatsApp Direto'],
+      });
 
-      const newBiz = StorageService.registerBusiness({
+      if (backendCreated?.listingId && logoFile) {
+        try {
+          const uploadRes = await ListingsApi.uploadImage(backendCreated.listingId, logoFile);
+          uploadedLogoUrl = uploadRes.imagemUrl;
+        } catch (uploadErr) {
+          console.warn('[BusinessRegisterModal] upload de logo falhou:', uploadErr);
+        }
+      }
+
+      // Salva localmente com status PENDENTE até confirmação automática da Cakto
+      const localBiz = StorageService.registerBusiness({
         nome: nome.trim(),
         categoriaId,
         cidadeId: selectedCity.id,
         bairro,
         endereco: finalEndereco,
         telefone: telefone.trim() || whatsapp.trim(),
-        whatsapp: whatsapp.replace(/\D/g, ''),
+        whatsapp: cleanWhats,
         descricao: finalDescricao,
         horarioAtendimento,
-        servicosOuProdutos: finalServices,
-        fotos: fotoUrl ? [fotoUrl] : ['https://images.unsplash.com/photo-1503376780353-7e6692767b70?w=600&auto=format&fit=crop&q=80'],
-        patrocinada: planoTaxa === 'carrossel',
-        anuncioAtivo: true,
-        status: 'ATIVO'
+        servicosOuProdutos: [bairro, 'Atendimento Presencial', 'WhatsApp Direto'],
+        fotos: uploadedLogoUrl ? [uploadedLogoUrl] : ['/plans/plan-loja.jpg'],
+        patrocinada: true,
+        anuncioAtivo: false,
+        status: 'PENDENTE',
       });
 
-      setRegisteredBusiness(newBiz);
+      let finalCheckoutUrl = storePlan.checkoutUrl;
+      if (finalCheckoutUrl) {
+        try {
+          const u = new URL(finalCheckoutUrl);
+          u.searchParams.set('email', email.trim().toLowerCase());
+          u.searchParams.set('name', nome.trim());
+          u.searchParams.set('phone', cleanWhats);
+          finalCheckoutUrl = u.toString();
+        } catch {
+          // keep original url
+        }
+        window.open(finalCheckoutUrl, '_blank', 'noopener,noreferrer');
+        setCheckoutNotice(
+          'Checkout da Cakto (R$ 30,00/mês) aberto! Assim que o pagamento for aprovado, sua loja é liberada automaticamente no site e no carrossel.',
+        );
+      } else {
+        setCheckoutNotice(
+          'Cadastro salvo! O link de pagamento automático da Cakto (R$ 30,00/mês) está sendo vinculado e assim que aprovado sua loja entra no ar.',
+        );
+      }
+
+      onSuccess(localBiz);
       setStep('done');
-      onSuccess(newBiz);
+    } catch (err) {
+      setFormError(
+        err instanceof Error
+          ? err.message
+          : 'Não foi possível concluir o cadastro da loja. Verifique os dados e tente novamente.',
+      );
     } finally {
-      setIsProcessingPayment(false);
+      setSubmitting(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs overflow-y-auto">
-      <div className="w-full max-w-2xl bg-white rounded-3xl shadow-2xl border border-slate-100 overflow-hidden my-8 animate-in fade-in zoom-in-95 duration-150 max-h-[92vh] flex flex-col">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-3 sm:p-4 backdrop-blur-xs overflow-y-auto">
+      <div className="w-full max-w-2xl bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden my-6 max-h-[92vh] flex flex-col">
         {/* Header */}
-        <div className="bg-gradient-to-r from-amber-600 via-amber-700 to-slate-900 text-white p-5 sm:p-6 relative shrink-0">
+        <div className="bg-gradient-to-r from-amber-600 via-amber-700 to-slate-900 text-white p-5 flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-white/15 flex items-center justify-center">
+              <Store className="w-5 h-5 text-amber-200" />
+            </div>
+            <div>
+              <h2 className="text-lg font-extrabold">Anunciar minha Loja · R$ 30/mês</h2>
+              <p className="text-xs text-amber-100">
+                Logotipo, telefone, WhatsApp e rota no Google Maps · ativação automática pela Cakto
+              </p>
+            </div>
+          </div>
           <button
+            type="button"
             onClick={onClose}
-            className="absolute top-4 right-4 p-2 rounded-full bg-white/10 hover:bg-white/20 text-white transition cursor-pointer"
-            aria-label="Fechar"
+            className="p-2 rounded-xl hover:bg-white/15 text-white cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
-
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/30 text-amber-200 text-xs font-bold mb-2 border border-amber-400/30">
-            <Store className="w-3.5 h-3.5" />
-            <span>Divulgação Comercial de {selectedCity.nome}</span>
-          </div>
-
-          <h2 className="text-xl sm:text-2xl font-black text-white">
-            Anuncie sua Empresa ou Loja em {selectedCity.nome}
-          </h2>
-          <p className="text-xs sm:text-sm text-amber-100/90 mt-1 max-w-lg">
-            Apareça para milhares de moradores que buscam produtos e serviços perto de casa com contato direto no seu WhatsApp!
-          </p>
-
-          {/* Stepper indicators */}
-          <div className="flex items-center gap-2 mt-4 text-xs font-bold">
-            <span className={`px-2.5 py-1 rounded-lg ${step === 'form' ? 'bg-white text-amber-800' : 'bg-white/20 text-white'}`}>
-              1. Dados do Comércio
-            </span>
-            <span className="text-white/40">→</span>
-            <span className={`px-2.5 py-1 rounded-lg ${step === 'payment' ? 'bg-white text-amber-800' : 'bg-white/20 text-white'}`}>
-              2. Taxa de Anúncio PIX
-            </span>
-            <span className="text-white/40">→</span>
-            <span className={`px-2.5 py-1 rounded-lg ${step === 'done' ? 'bg-white text-emerald-800' : 'bg-white/20 text-white'}`}>
-              3. Publicação Ativa
-            </span>
-          </div>
         </div>
 
-        {/* Content Body */}
-        <div className="p-5 sm:p-6 overflow-y-auto space-y-6">
-          {step === 'form' && (
-            <form onSubmit={handleProceedToPayment} className="space-y-5">
-              {formError && (
-                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">
-                  {formError}
-                </div>
-              )}
-
-              {/* Plan Choice with pricing */}
-              <div>
-                <label className="block text-xs font-black text-slate-800 uppercase tracking-wider mb-2">
-                  Escolha o Plano de Divulgação (Taxa Mensal PIX)
-                </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {/* Plano Carrossel Destaque */}
-                  <div
-                    onClick={() => setPlanoTaxa('carrossel')}
-                    className={`p-4 rounded-2xl border-2 transition-all cursor-pointer relative flex flex-col justify-between ${
-                      planoTaxa === 'carrossel'
-                        ? 'border-amber-500 bg-amber-50/60 shadow-sm'
-                        : 'border-slate-200 hover:border-amber-300 bg-white'
-                    }`}
-                  >
-                    <div className="absolute -top-2.5 right-3 bg-amber-500 text-white text-[10px] font-black px-2 py-0.5 rounded-full uppercase tracking-wide">
-                      Mais Escolhido
-                    </div>
-
-                    <div>
-                      <div className="flex items-center gap-1.5 text-amber-800 font-extrabold text-sm mb-1">
-                        <Sparkles className="w-4 h-4 text-amber-500 fill-amber-400" />
-                        <span>Plano Destaque Carrossel</span>
-                      </div>
-                      <div className="text-2xl font-black text-slate-900 mb-2">
-                        R$ 49,90 <span className="text-xs font-normal text-slate-500">/mês</span>
-                      </div>
-                      <ul className="text-xs text-slate-600 space-y-1.5">
-                        <li className="flex items-center gap-1.5">
-                          <CheckCircle className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                          <span><strong>Presença no Carrossel Superior</strong> (Home e Empresas)</span>
-                        </li>
-                        <li className="flex items-center gap-1.5">
-                          <CheckCircle className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                          <span>Selo Dourado de Destaque Patrocinado</span>
-                        </li>
-                        <li className="flex items-center gap-1.5">
-                          <CheckCircle className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                          <span>Prioridade no filtro do seu bairro</span>
-                        </li>
-                        <li className="flex items-center gap-1.5">
-                          <CheckCircle className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                          <span>Botão direto para o seu WhatsApp</span>
-                        </li>
-                      </ul>
-                    </div>
-
-                    <div className="mt-3 pt-2 border-t border-amber-200/60 text-[11px] font-bold text-amber-700">
-                      {planoTaxa === 'carrossel' ? '✓ Plano Selecionado' : 'Clique para selecionar'}
-                    </div>
-                  </div>
-
-                  {/* Plano Comercial Local */}
-                  <div
-                    onClick={() => setPlanoTaxa('comercial')}
-                    className={`p-4 rounded-2xl border-2 transition-all cursor-pointer relative flex flex-col justify-between ${
-                      planoTaxa === 'comercial'
-                        ? 'border-amber-500 bg-amber-50/60 shadow-sm'
-                        : 'border-slate-200 hover:border-amber-300 bg-white'
-                    }`}
-                  >
-                    <div>
-                      <div className="flex items-center gap-1.5 text-slate-800 font-extrabold text-sm mb-1">
-                        <Store className="w-4 h-4 text-teal-600" />
-                        <span>Plano Comercial Local</span>
-                      </div>
-                      <div className="text-2xl font-black text-slate-900 mb-2">
-                        R$ 29,90 <span className="text-xs font-normal text-slate-500">/mês</span>
-                      </div>
-                      <ul className="text-xs text-slate-600 space-y-1.5">
-                        <li className="flex items-center gap-1.5">
-                          <CheckCircle className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                          <span>Listagem no Guia de Comércios de Sorocaba</span>
-                        </li>
-                        <li className="flex items-center gap-1.5">
-                          <CheckCircle className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                          <span>Filtro por bairro (ache perto de casa)</span>
-                        </li>
-                        <li className="flex items-center gap-1.5">
-                          <CheckCircle className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                          <span>Botão WhatsApp e Rota no Google Maps</span>
-                        </li>
-                        <li className="flex items-center gap-1.5">
-                          <CheckCircle className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                          <span>Painel com métricas de cliques</span>
-                        </li>
-                      </ul>
-                    </div>
-
-                    <div className="mt-3 pt-2 border-t border-slate-200 text-[11px] font-bold text-slate-600">
-                      {planoTaxa === 'comercial' ? '✓ Plano Selecionado' : 'Clique para selecionar'}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Basic Info */}
-              <div className="space-y-4 pt-2 border-t border-slate-100">
-                <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
-                  <Store className="w-4 h-4 text-amber-600" />
-                  <span>Informações da sua Loja ou Empresa</span>
-                </h3>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {/* Nome */}
-                  <div className="sm:col-span-2">
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Nome Comercial / Nome Fantasia *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="Ex: Padaria Central, Depósito Silva, Ótica Visão..."
-                      value={nome}
-                      onChange={(e) => setNome(e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-amber-500 font-medium"
-                    />
-                  </div>
-
-                  {/* Categoria */}
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Segmento / Categoria *
-                    </label>
-                    <select
-                      value={categoriaId}
-                      onChange={(e) => setCategoriaId(e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-amber-500"
-                    >
-                      {categories.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.nome}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  {/* Bairro na cidade selecionada */}
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Bairro em {selectedCity.nome} * (Filtro do Cliente)
-                    </label>
-                    <select
-                      value={bairro}
-                      onChange={(e) => setBairro(e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-amber-500 font-semibold text-amber-900"
-                    >
-                      {selectedCity.bairros.map((b, i) => (
-                        <option key={i} value={b}>
-                          {b}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  {/* Endereço completo */}
-                  <div className="sm:col-span-2">
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Endereço Completo (Rua, Número, Referência)
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="Ex: Av. Antônio Carlos Comitre, 850 - Campolim, Sorocaba"
-                      value={endereco}
-                      onChange={(e) => setEndereco(e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-amber-500"
-                    />
-                  </div>
-
-                  {/* WhatsApp Comercial */}
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      WhatsApp Comercial (Receba Pedidos) *
-                    </label>
-                    <div className="relative">
-                      <MessageCircle className="w-4 h-4 text-emerald-600 absolute left-3 top-3" />
-                      <input
-                        type="tel"
-                        required
-                        placeholder="(15) 99123-4567"
-                        value={whatsapp}
-                        onChange={(e) => setWhatsapp(e.target.value)}
-                        className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500 font-medium"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Telefone Fixo */}
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Telefone Fixo / Adicional
-                    </label>
-                    <div className="relative">
-                      <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
-                      <input
-                        type="tel"
-                        placeholder="(15) 3224-0000"
-                        value={telefone}
-                        onChange={(e) => setTelefone(e.target.value)}
-                        className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-amber-500"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Horário de Atendimento */}
-                  <div className="sm:col-span-2">
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Horário de Funcionamento
-                    </label>
-                    <div className="relative">
-                      <Clock className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
-                      <input
-                        type="text"
-                        placeholder="Ex: Seg a Sex: 08h às 18h | Sáb: 08h às 13h"
-                        value={horarioAtendimento}
-                        onChange={(e) => setHorarioAtendimento(e.target.value)}
-                        className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-amber-500"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Descrição */}
-                  <div className="sm:col-span-2">
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Breve Descrição & Diferenciais do seu Negócio
-                    </label>
-                    <textarea
-                      rows={2}
-                      placeholder="Ex: Trabalhamos com produtos originais, pronta entrega para Sorocaba e região, aceitamos cartões e PIX..."
-                      value={descricao}
-                      onChange={(e) => setDescricao(e.target.value)}
-                      className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-amber-500 resize-none"
-                    />
-                  </div>
-
-                  {/* Produtos / Serviços */}
-                  <div className="sm:col-span-2">
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Principais Produtos ou Serviços (separe por vírgula)
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="Ex: Cimento Votoran, Areia Lavada, Pedra Britada, Entregas Rápidas"
-                      value={servicosStr}
-                      onChange={(e) => setServicosStr(e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-amber-500"
-                    />
-                  </div>
-
-                  {/* Foto da fachada */}
-                  <div className="sm:col-span-2 space-y-2">
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Foto da Loja / Fachada / Vitrine (URL ou escolha um modelo)
-                    </label>
-                    <input
-                      type="url"
-                      placeholder="https://sua-empresa.com.br/foto-fachada.jpg"
-                      value={fotoUrl}
-                      onChange={(e) => setFotoUrl(e.target.value)}
-                      className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-amber-500"
-                    />
-                    <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-[11px] text-slate-500">
-                      <span className="font-semibold text-slate-700 shrink-0">Modelos rápidos:</span>
-                      {samplePhotos.map((s, idx) => (
-                        <button
-                          key={idx}
-                          type="button"
-                          onClick={() => setFotoUrl(s.url)}
-                          className="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-amber-100 text-slate-700 font-medium transition shrink-0 cursor-pointer"
-                        >
-                          {s.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Submit button */}
-              <div className="pt-4 border-t border-slate-100 flex items-center justify-between gap-3">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 text-sm font-semibold hover:bg-slate-50 cursor-pointer"
-                >
-                  Cancelar
-                </button>
-
-                <button
-                  type="submit"
-                  className="flex-1 flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-700 hover:to-amber-600 text-white font-extrabold text-sm shadow-md transition cursor-pointer"
-                >
-                  <span>Continuar para Pagamento da Taxa (R$ {valorTaxa.toFixed(2).replace('.', ',')})</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              </div>
-            </form>
-          )}
-
-          {step === 'payment' && (
-            <div className="space-y-6">
-              <div className="bg-amber-50 border border-amber-200/80 rounded-2xl p-4 sm:p-5 flex items-start gap-3">
-                <div className="p-2 bg-amber-500 text-white rounded-xl shrink-0">
-                  <QrCode className="w-5 h-5" />
-                </div>
-                <div>
-                  <h4 className="font-extrabold text-amber-900 text-sm">
-                    Taxa de Divulgação Comercial: R$ {valorTaxa.toFixed(2).replace('.', ',')}
-                  </h4>
-                  <p className="text-xs text-amber-800/90 mt-0.5">
-                    Seu anúncio para a empresa <strong>{nome}</strong> no bairro <strong>{bairro}</strong> será ativado imediatamente após o pagamento via PIX.
-                  </p>
-                </div>
-              </div>
-
-              {/* QR Code and PIX keys */}
-              <div className="flex flex-col items-center justify-center p-4 bg-slate-50 rounded-2xl border border-slate-200">
-                {qrCodeUrl ? (
-                  <div className="bg-white p-3 rounded-2xl shadow-sm border border-slate-200 mb-3">
-                    <img
-                      src={qrCodeUrl}
-                      alt="QR Code PIX para Taxa Comercial"
-                      className="w-48 h-48 sm:w-56 sm:h-56 object-contain"
-                    />
-                  </div>
-                ) : (
-                  <div className="w-48 h-48 bg-slate-200 animate-pulse rounded-2xl mb-3 flex items-center justify-center text-xs text-slate-500">
-                    Gerando QR Code...
-                  </div>
-                )}
-
-                <div className="w-full max-w-md space-y-3">
-                  {/* Chave PIX (CPF) */}
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-500 mb-1">
-                      Chave PIX (CPF):
-                    </label>
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="text"
-                        readOnly
-                        value="025.980.187-96"
-                        className="flex-1 px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs font-mono font-bold text-slate-800"
-                      />
-                      <button
-                        type="button"
-                        onClick={handleCopyKey}
-                        className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold flex items-center gap-1 transition cursor-pointer"
-                      >
-                        {copiedKey ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                        <span>{copiedKey ? 'Copiado!' : 'Copiar'}</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Copia e Cola EMV */}
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-500 mb-1">
-                      Código PIX Copia e Cola:
-                    </label>
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="text"
-                        readOnly
-                        value={pixPayload}
-                        className="flex-1 px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs font-mono text-slate-600 truncate"
-                      />
-                      <button
-                        type="button"
-                        onClick={handleCopyPayload}
-                        className="px-3 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold flex items-center gap-1 transition cursor-pointer"
-                      >
-                        {copiedPayload ? <Check className="w-3.5 h-3.5 text-white" /> : <Copy className="w-3.5 h-3.5" />}
-                        <span>{copiedPayload ? 'Copiado!' : 'Copiar'}</span>
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="text-[11px] text-slate-500 text-center mt-3 max-w-sm">
-                  Favorecido: <strong>FERNANDO BORGES</strong> • Sorocaba/SP
-                  <br />
-                  A aprovação é instantânea ao confirmar abaixo.
-                </div>
-              </div>
-
-              {/* Actions */}
-              <div className="flex items-center justify-between gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setStep('form')}
-                  className="flex items-center gap-1 px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 text-xs font-bold hover:bg-slate-50 cursor-pointer"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                  <span>Voltar aos dados</span>
-                </button>
-
-                <button
-                  type="button"
-                  disabled={isProcessingPayment}
-                  onClick={handleConfirmPixPayment}
-                  className="flex-1 flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-extrabold text-sm shadow-md transition cursor-pointer"
-                >
-                  {isProcessingPayment ? (
-                    <>
-                      <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                      <span>Validando pagamento PIX...</span>
-                    </>
-                  ) : (
-                    <>
-                      <CheckCircle className="w-4 h-4" />
-                      <span>Já Paguei via PIX (Ativar Anúncio Agora)</span>
-                    </>
-                  )}
-                </button>
-              </div>
+        {/* Body */}
+        <div className="p-5 sm:p-6 overflow-y-auto flex-1 space-y-4">
+          {formError && (
+            <div className="rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs text-rose-700 font-medium">
+              {formError}
             </div>
           )}
 
-          {step === 'done' && registeredBusiness && (
-            <div className="text-center py-6 space-y-4">
-              <div className="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto shadow-sm">
-                <CheckCircle className="w-9 h-9" />
+          {step === 'form' && (
+            <form onSubmit={handleNextStep} className="space-y-4">
+              {/* Upload Logo */}
+              <div className="flex items-center gap-4 p-3.5 rounded-2xl border border-dashed border-slate-300 bg-slate-50">
+                <div className="w-16 h-16 rounded-2xl bg-white border border-slate-200 overflow-hidden flex items-center justify-center shrink-0">
+                  {logoPreview ? (
+                    <img src={logoPreview} alt="Prévia da logotipo" className="w-full h-full object-cover" />
+                  ) : (
+                    <ImageIcon className="w-6 h-6 text-slate-400" />
+                  )}
+                </div>
+                <div className="flex-1">
+                  <p className="text-xs font-bold text-slate-800">Logotipo ou foto da fachada</p>
+                  <p className="text-[11px] text-slate-500">PNG, JPG ou WebP até 5 MB</p>
+                  <label className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer">
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>{logoFile ? 'Trocar imagem' : 'Enviar logotipo'}</span>
+                    <input type="file" accept="image/*" onChange={handleFileChange} className="hidden" />
+                  </label>
+                </div>
               </div>
 
-              <h3 className="text-xl font-black text-slate-900">
-                Parabéns! Sua Empresa está Ativa no Portal!
-              </h3>
-              <p className="text-xs sm:text-sm text-slate-600 max-w-md mx-auto">
-                <strong>{registeredBusiness.nome}</strong> já está visível para os moradores de <strong>{registeredBusiness.bairro}</strong> e toda {selectedCity.nome} com botão direto para o seu WhatsApp!
-              </p>
-
-              {registeredBusiness.patrocinada && (
-                <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-amber-100 text-amber-900 text-xs font-black border border-amber-300">
-                  <Sparkles className="w-4 h-4 text-amber-500 fill-amber-400" />
-                  <span>Sua loja já foi inserida no Carrossel de Destaques!</span>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Nome da Loja *</label>
+                  <input
+                    type="text"
+                    required
+                    value={nome}
+                    onChange={(e) => setNome(e.target.value)}
+                    placeholder="Ex: Pet Shop Amigo Fiel"
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  />
                 </div>
-              )}
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Categoria *</label>
+                  <select
+                    value={categoriaId}
+                    onChange={(e) => setCategoriaId(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white"
+                  >
+                    {categories.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.nome}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
 
-              <div className="pt-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    E-mail do responsável (Cakto) *
+                  </label>
+                  <input
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="contato@sualoja.com.br"
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Bairro *</label>
+                  <select
+                    value={bairro}
+                    onChange={(e) => setBairro(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white"
+                  >
+                    {selectedCity.bairros.map((b) => (
+                      <option key={b} value={b}>
+                        {b}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  <MapPin className="w-3.5 h-3.5 inline mr-1 text-teal-600" />
+                  Endereço completo (para rota no Google Maps) *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={endereco}
+                  onChange={(e) => setEndereco(e.target.value)}
+                  placeholder="Rua, número e ponto de referência"
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    <Phone className="w-3.5 h-3.5 inline mr-1 text-emerald-600" />
+                    WhatsApp / Celular *
+                  </label>
+                  <input
+                    type="tel"
+                    required
+                    value={whatsapp}
+                    onChange={(e) => setWhatsapp(e.target.value)}
+                    placeholder="(15) 99999-8888"
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Telefone fixo (opcional)
+                  </label>
+                  <input
+                    type="tel"
+                    value={telefone}
+                    onChange={(e) => setTelefone(e.target.value)}
+                    placeholder="(15) 3222-0000"
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Descrição curta da loja (opcional)
+                </label>
+                <textarea
+                  rows={2}
+                  value={descricao}
+                  onChange={(e) => setDescricao(e.target.value)}
+                  placeholder="Ex: Banho e tosa, rações premium, entrega rápida no bairro..."
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+
+              <button
+                type="submit"
+                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white py-3 text-sm font-extrabold transition cursor-pointer"
+              >
+                <span>Continuar para o Plano R$ 30/mês</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </form>
+          )}
+
+          {step === 'checkout' && (
+            <div className="space-y-4">
+              <div className="rounded-2xl overflow-hidden border border-amber-200 bg-white shadow-sm">
+                <div className="relative h-40 w-full bg-slate-900">
+                  <img
+                    src={storePlan.bannerUrl}
+                    alt={storePlan.name}
+                    className="w-full h-full object-cover"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/25 to-transparent" />
+                  <div className="absolute bottom-3.5 left-4 right-4 flex items-end justify-between gap-2">
+                    <div>
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-amber-300">
+                        Divulgação Local
+                      </span>
+                      <h3 className="text-xl font-black text-white">{storePlan.name}</h3>
+                    </div>
+                    <div className="text-right">
+                      <span className="text-2xl font-black text-white">R$ 30,00</span>
+                      <span className="block text-[11px] text-amber-200">/mês na Cakto</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="p-4 space-y-3">
+                  <p className="text-xs text-slate-600 leading-relaxed">{storePlan.description}</p>
+                  <ul className="space-y-2">
+                    {storePlan.features.map((feat) => (
+                      <li key={feat} className="flex items-start gap-2 text-xs text-slate-700">
+                        <Check className="w-4 h-4 text-teal-600 shrink-0 mt-0.5" />
+                        <span>{feat}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-[11px] text-amber-900">
+                    <strong>Regra automática:</strong> sua loja aparece no site assim que a Cakto confirmar o pagamento (PIX ou Cartão). Se a mensalidade vencer ou for cancelada, a divulgação é pausada automaticamente na hora.
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3">
                 <button
-                  onClick={onClose}
-                  className="px-6 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold shadow-sm transition cursor-pointer"
+                  type="button"
+                  onClick={() => setStep('form')}
+                  className="inline-flex items-center gap-1.5 px-4 py-3 rounded-xl border border-slate-300 text-slate-700 text-xs font-bold hover:bg-slate-50 cursor-pointer"
                 >
-                  Fechar e Ver Guia de Lojas
+                  <ChevronLeft className="w-4 h-4" />
+                  Voltar
+                </button>
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => void handleRegisterAndGoToCakto()}
+                  className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white py-3 text-sm font-extrabold transition cursor-pointer disabled:opacity-50"
+                >
+                  <span>{submitting ? 'Salvando loja...' : 'Cadastrar e Pagar R$ 30/mês na Cakto'}</span>
+                  <ExternalLink className="w-4 h-4" />
                 </button>
               </div>
+
+              <p className="text-[11px] text-slate-500 flex items-center justify-center gap-1.5">
+                <ShieldCheck className="w-4 h-4 text-teal-600" />
+                Use o mesmo e-mail ({email}) na Cakto para liberação automática imediata.
+              </p>
+            </div>
+          )}
+
+          {step === 'done' && (
+            <div className="text-center py-6 space-y-4">
+              <div className="w-14 h-14 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto">
+                <CheckCircle2 className="w-8 h-8" />
+              </div>
+              <h3 className="text-xl font-black text-slate-900">Loja cadastrada com sucesso!</h3>
+              <p className="text-sm text-slate-600 max-w-md mx-auto">
+                {checkoutNotice}
+              </p>
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-6 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold cursor-pointer"
+              >
+                Voltar para o site
+              </button>
             </div>
           )}
         </div>

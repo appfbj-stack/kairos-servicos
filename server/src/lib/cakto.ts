@@ -3,12 +3,13 @@ import crypto from 'node:crypto';
 export const CAKTO_TIMESTAMP_TOLERANCE_SECONDS = 15 * 60;
 export const FREE_CREDITS_ON_SIGNUP = 5;
 
-export type CaktoPlanSlug = 'basico_20' | 'profissional_50' | 'premium_80';
+export type CaktoPlanSlug = 'basico_20' | 'profissional_50' | 'premium_80' | 'loja_mensal_30';
 export type CaktoPaymentMethod = 'pix_automatico' | 'cartao_credito';
 export type CaktoNormalizedAction = 'activate' | 'mark_late' | 'pause' | 'cancel' | 'refund' | 'ignore';
 
 export interface SubscriptionPlanCatalogItem {
   slug: CaktoPlanSlug;
+  targetRole: 'profissional' | 'empresa';
   name: string;
   tagline: string;
   description: string;
@@ -43,6 +44,7 @@ export function getSubscriptionPlansCatalog(env: NodeJS.ProcessEnv = process.env
   return [
     {
       slug: 'basico_20',
+      targetRole: 'profissional',
       name: 'Plano Básico',
       tagline: 'Ideal para começar a fechar serviços toda semana',
       description:
@@ -65,6 +67,7 @@ export function getSubscriptionPlansCatalog(env: NodeJS.ProcessEnv = process.env
     },
     {
       slug: 'profissional_50',
+      targetRole: 'profissional',
       name: 'Plano Profissional',
       tagline: 'Melhor custo-benefício para quem atende todo dia',
       description:
@@ -87,6 +90,7 @@ export function getSubscriptionPlansCatalog(env: NodeJS.ProcessEnv = process.env
     },
     {
       slug: 'premium_80',
+      targetRole: 'profissional',
       name: 'Plano Premium',
       tagline: 'Escala máxima para equipes e profissionais de alta demanda',
       description:
@@ -108,6 +112,36 @@ export function getSubscriptionPlansCatalog(env: NodeJS.ProcessEnv = process.env
       caktoOfferId: (env.CAKTO_PLAN_PREMIUM_OFFER_ID ?? '').trim() || null,
     },
   ];
+}
+
+export function getBusinessPlanCatalogItem(env: NodeJS.ProcessEnv = process.env): SubscriptionPlanCatalogItem {
+  return {
+    slug: 'loja_mensal_30',
+    targetRole: 'empresa',
+    name: 'Plano Loja & Comércio Local',
+    tagline: 'Divulgue sua loja com logotipo, telefone, WhatsApp e mapa',
+    description:
+      'Apareça na vitrine e no carrossel de propaganda do Kairós Serviços para clientes do seu bairro e cidade ligarem ou traçarem rota até a sua loja.',
+    priceMonthly: 30.0,
+    priceCents: 3000,
+    creditsPerMonth: 0,
+    popular: true,
+    badge: 'Comércio Local',
+    bannerUrl: '/plans/plan-loja.jpg',
+    features: [
+      'Divulgação com logotipo, nome, endereço e telefone',
+      'Botão direto de Ligar, WhatsApp e Como Chegar (Google Maps)',
+      'Destaque na vitrine e no carrossel da sua cidade',
+      'Ativação automática após pagamento na Cakto (bloqueio imediato se vencer)',
+    ],
+    checkoutUrl: (env.CAKTO_PLAN_LOJA_CHECKOUT_URL ?? '').trim() || null,
+    caktoProductId: (env.CAKTO_PLAN_LOJA_PRODUCT_ID ?? '').trim() || null,
+    caktoOfferId: (env.CAKTO_PLAN_LOJA_OFFER_ID ?? '').trim() || null,
+  };
+}
+
+export function getAllCaktoPlansCatalog(env: NodeJS.ProcessEnv = process.env): SubscriptionPlanCatalogItem[] {
+  return [...getSubscriptionPlansCatalog(env), getBusinessPlanCatalogItem(env)];
 }
 
 /**

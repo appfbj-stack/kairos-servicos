@@ -46,11 +46,22 @@ router.get(
     const f = searchListingsSchema.parse(req.query);
     const filters: SQL[] = [];
 
-    // Por padrão só mostra ativos (apenas admin pode consultar pendentes/bloqueados)
+    // Por padrão só mostra ativos (apenas admin pode consultar pendentes/bloqueados).
+    // Para empresas/lojas, só exibe se anúncio estiver ativo e dentro da validade paga.
     if (f.status && req.user?.role === 'admin') {
       filters.push(eq(listings.status, f.status));
     } else {
       filters.push(eq(listings.status, 'ativo'));
+      filters.push(
+        or(
+          eq(listings.tipo, 'profissional'),
+          and(
+            eq(listings.tipo, 'empresa'),
+            eq(listings.anuncioAtivo, true),
+            or(sql`${listings.anuncioExpiraEm} IS NULL`, sql`${listings.anuncioExpiraEm} > now()`),
+          ),
+        )!,
+      );
     }
 
     if (f.tipo) filters.push(eq(listings.tipo, f.tipo));

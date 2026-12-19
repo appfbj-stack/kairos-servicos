@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { Business } from '../types.ts';
 import { StorageService } from '../services/storage.ts';
+import { trackListingClickInBackend } from '../services/backendSync.ts';
 
 interface BusinessCardProps {
   business: Business;
@@ -30,10 +31,17 @@ export const BusinessCard: React.FC<BusinessCardProps> = ({
 }) => {
   const whatsappMessage = `Olá! Encontrei a ${business.nome} no Kairos Serviços e gostaria de mais informações.`;
   const whatsappUrl = StorageService.buildWhatsAppUrl(business.whatsapp, whatsappMessage);
+  const telDigits = (business.telefone || business.whatsapp || '').replace(/\D/g, '');
+  const telUrl = telDigits ? `tel:+55${telDigits.startsWith('55') ? telDigits.slice(2) : telDigits}` : '#';
   const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(business.endereco)}`;
 
   const handleWhatsAppClick = () => {
     StorageService.trackBusinessClick(business.id, 'whatsapp');
+    trackListingClickInBackend(business.id, 'whatsapp');
+  };
+
+  const handlePhoneClick = () => {
+    trackListingClickInBackend(business.id, 'telefone');
   };
 
   const handleMapsClick = () => {
@@ -150,7 +158,7 @@ export const BusinessCard: React.FC<BusinessCardProps> = ({
       </div>
 
       {/* Action Footer */}
-      <div className="p-3 sm:px-5 sm:py-3.5 bg-slate-50/90 border-t border-slate-100 flex items-center gap-2">
+      <div className="p-3 sm:px-5 sm:py-3.5 bg-slate-50/90 border-t border-slate-100 flex flex-wrap items-center gap-2">
         {/* WhatsApp Button */}
         <a
           id={`btn-whatsapp-biz-${business.id}`}
@@ -158,11 +166,25 @@ export const BusinessCard: React.FC<BusinessCardProps> = ({
           target="_blank"
           rel="noopener noreferrer"
           onClick={handleWhatsAppClick}
-          className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-xs cursor-pointer"
+          className="flex-1 flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-xs cursor-pointer"
         >
           <MessageCircle className="w-3.5 h-3.5 fill-white" />
           <span>WhatsApp</span>
         </a>
+
+        {/* Ligar Button */}
+        {telDigits && (
+          <a
+            id={`btn-call-biz-${business.id}`}
+            href={telUrl}
+            onClick={handlePhoneClick}
+            className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold transition shadow-xs cursor-pointer"
+            title={`Ligar para ${business.telefone || business.whatsapp}`}
+          >
+            <Phone className="w-3.5 h-3.5" />
+            <span>Ligar</span>
+          </a>
+        )}
 
         {/* Como Chegar (Google Maps) */}
         <a
@@ -171,10 +193,10 @@ export const BusinessCard: React.FC<BusinessCardProps> = ({
           target="_blank"
           rel="noopener noreferrer"
           onClick={handleMapsClick}
-          className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition shadow-xs cursor-pointer"
+          className="flex-1 flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition shadow-xs cursor-pointer"
         >
           <Navigation className="w-3.5 h-3.5" />
-          <span>Como Chegar</span>
+          <span>Mapa</span>
         </a>
 
         {/* View Profile */}

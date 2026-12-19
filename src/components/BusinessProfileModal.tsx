@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { Business, Review, ServiceCategory } from '../types.ts';
 import { StorageService } from '../services/storage.ts';
+import { trackListingClickInBackend } from '../services/backendSync.ts';
 
 interface BusinessProfileModalProps {
   business: Business | null;
@@ -31,10 +32,17 @@ export const BusinessProfileModal: React.FC<BusinessProfileModalProps> = ({
 
   const whatsappMessage = `Olá! Encontrei o perfil da ${business.nome} no Kairos Serviços e gostaria de mais informações.`;
   const whatsappUrl = StorageService.buildWhatsAppUrl(business.whatsapp, whatsappMessage);
+  const telDigits = (business.telefone || business.whatsapp || '').replace(/\D/g, '');
+  const telUrl = telDigits ? `tel:+55${telDigits.startsWith('55') ? telDigits.slice(2) : telDigits}` : '#';
   const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(business.endereco)}`;
 
   const handleWhatsApp = () => {
     StorageService.trackBusinessClick(business.id, 'whatsapp');
+    trackListingClickInBackend(business.id, 'whatsapp');
+  };
+
+  const handleCall = () => {
+    trackListingClickInBackend(business.id, 'telefone');
   };
 
   const handleMaps = () => {
@@ -93,7 +101,7 @@ export const BusinessProfileModal: React.FC<BusinessProfileModalProps> = ({
         {/* Scrollable Content */}
         <div className="p-6 overflow-y-auto space-y-6 flex-1 text-slate-800">
           {/* Action CTAs */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <a
               id="biz-modal-whatsapp"
               href={whatsappUrl}
@@ -103,7 +111,17 @@ export const BusinessProfileModal: React.FC<BusinessProfileModalProps> = ({
               className="flex items-center justify-center gap-2 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm transition shadow-sm cursor-pointer"
             >
               <MessageCircle className="w-4 h-4 fill-white" />
-              <span>Chamar no WhatsApp</span>
+              <span>WhatsApp</span>
+            </a>
+
+            <a
+              id="biz-modal-call"
+              href={telUrl}
+              onClick={handleCall}
+              className="flex items-center justify-center gap-2 py-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm transition shadow-sm cursor-pointer"
+            >
+              <Phone className="w-4 h-4" />
+              <span>Ligar agora</span>
             </a>
 
             <a
@@ -115,7 +133,7 @@ export const BusinessProfileModal: React.FC<BusinessProfileModalProps> = ({
               className="flex items-center justify-center gap-2 py-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-sm transition shadow-sm cursor-pointer"
             >
               <Navigation className="w-4 h-4" />
-              <span>Como Chegar (Google Maps)</span>
+              <span>Google Maps</span>
             </a>
           </div>
 

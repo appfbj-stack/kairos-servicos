@@ -4,6 +4,8 @@ import crypto from 'node:crypto';
 import {
   buildPrefilledCheckoutUrl,
   FREE_CREDITS_ON_SIGNUP,
+  getAllCaktoPlansCatalog,
+  getBusinessPlanCatalogItem,
   getSubscriptionPlansCatalog,
   parseCaktoEvent,
   resolvePlanFromCaktoEvent,
@@ -85,4 +87,19 @@ test('buildPrefilledCheckoutUrl adiciona email, name e phone limpo', () => {
   assert.ok(url);
   assert.ok(url.includes('email=pro%40kairos.com'));
   assert.ok(url.includes('phone=15999998888'));
+});
+
+test('Plano Loja & Comércio Local (R$ 30/mês) é resolvido corretamente no catálogo Cakto', () => {
+  const bizPlan = getBusinessPlanCatalogItem({
+    CAKTO_PLAN_LOJA_CHECKOUT_URL: 'https://pay.cakto.com.br/loja30',
+    CAKTO_PLAN_LOJA_OFFER_ID: 'off_loja_30',
+  });
+  assert.equal(bizPlan.slug, 'loja_mensal_30');
+  assert.equal(bizPlan.priceMonthly, 30);
+  assert.equal(bizPlan.priceCents, 3000);
+  assert.equal(bizPlan.targetRole, 'empresa');
+
+  const allPlans = getAllCaktoPlansCatalog({ CAKTO_PLAN_LOJA_OFFER_ID: 'off_loja_30' });
+  assert.equal(resolvePlanFromCaktoEvent(allPlans, { productId: null, offerId: 'off_loja_30', amountCents: null })?.slug, 'loja_mensal_30');
+  assert.equal(resolvePlanFromCaktoEvent(allPlans, { productId: null, offerId: null, amountCents: 3000 })?.slug, 'loja_mensal_30');
 });
