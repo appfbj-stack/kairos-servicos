@@ -138,7 +138,8 @@ router.patch(
     const [proposal] = await db.select().from(serviceProposals).where(eq(serviceProposals.id, req.params.id!)).limit(1);
     if (!proposal) throw new HttpError(404, 'not_found');
 
-    if (proposal.listingId !== req.user!.id && req.user!.role !== 'admin') {
+    const [ownerListing] = await db.select({ userId: listings.userId }).from(listings).where(eq(listings.id, proposal.listingId)).limit(1);
+    if (ownerListing?.userId !== req.user!.id && req.user!.role !== 'admin') {
       throw new HttpError(403, 'forbidden');
     }
 
@@ -148,7 +149,7 @@ router.patch(
 
     await db.transaction(async (tx) => {
       await tx.update(serviceProposals)
-        .set({ status: 'cancelado' })
+        .set({ status: 'cancelado', creditoConsumido: false })
         .where(eq(serviceProposals.id, proposal.id));
 
       if (proposal.creditoConsumido) {

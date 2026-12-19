@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { Business, ServiceCategory, City } from '../types.ts';
 import { StorageService } from '../services/storage.ts';
+import { syncBusinessRegistrationToBackend } from '../services/backendSync.ts';
 import { generatePixPayload, generatePixQRCodeDataURL, DEFAULT_PIX_CONFIG } from '../utils/pix.ts';
 
 interface BusinessRegisterModalProps {
@@ -143,26 +144,43 @@ export const BusinessRegisterModal: React.FC<BusinessRegisterModalProps> = ({
     setStep('payment');
   };
 
-  const handleConfirmPixPayment = () => {
+  const handleConfirmPixPayment = async () => {
     setIsProcessingPayment(true);
 
-    setTimeout(() => {
+    try {
       const parsedServices = servicosStr
         .split(',')
         .map((s) => s.trim())
         .filter(Boolean);
+      const finalServices =
+        parsedServices.length > 0
+          ? parsedServices
+          : ['Atendimento no Balcão', 'Entrega a Domicílio', 'Orçamento via WhatsApp'];
+      const finalEndereco = endereco.trim() || `Bairro ${bairro}, ${selectedCity.nome} - ${selectedCity.estado}`;
+      const finalDescricao = descricao.trim() || `Comércio tradicional no bairro ${bairro}, com atendimento ágil e especializado.`;
+
+      await syncBusinessRegistrationToBackend({
+        nome: nome.trim(),
+        whatsapp: whatsapp.replace(/\D/g, ''),
+        telefone: (telefone.trim() || whatsapp.trim()).replace(/\D/g, ''),
+        categoriaId,
+        cidadeId: selectedCity.id,
+        endereco: finalEndereco,
+        descricao: finalDescricao,
+        servicos: finalServices,
+      }).catch((err) => console.warn('[BusinessRegisterModal] sync backend falhou:', err));
 
       const newBiz = StorageService.registerBusiness({
         nome: nome.trim(),
         categoriaId,
         cidadeId: selectedCity.id,
         bairro,
-        endereco: endereco.trim() || `Bairro ${bairro}, ${selectedCity.nome} - ${selectedCity.estado}`,
+        endereco: finalEndereco,
         telefone: telefone.trim() || whatsapp.trim(),
         whatsapp: whatsapp.replace(/\D/g, ''),
-        descricao: descricao.trim() || `Comércio tradicional no bairro ${bairro}, com atendimento ágil e especializado.`,
+        descricao: finalDescricao,
         horarioAtendimento,
-        servicosOuProdutos: parsedServices.length > 0 ? parsedServices : ['Atendimento no Balcão', 'Entrega a Domicílio', 'Orçamento via WhatsApp'],
+        servicosOuProdutos: finalServices,
         fotos: fotoUrl ? [fotoUrl] : ['https://images.unsplash.com/photo-1503376780353-7e6692767b70?w=600&auto=format&fit=crop&q=80'],
         patrocinada: planoTaxa === 'carrossel',
         anuncioAtivo: true,
@@ -170,10 +188,11 @@ export const BusinessRegisterModal: React.FC<BusinessRegisterModalProps> = ({
       });
 
       setRegisteredBusiness(newBiz);
-      setIsProcessingPayment(false);
       setStep('done');
       onSuccess(newBiz);
-    }, 1500);
+    } finally {
+      setIsProcessingPayment(false);
+    }
   };
 
   return (

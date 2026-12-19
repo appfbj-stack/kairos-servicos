@@ -102,5 +102,6 @@ export function validatePixCode(code: string): boolean {
   if (code.length < 16) return false;
   const body = code.slice(0, -4);
   const crc = code.slice(-4);
-  return crc16(body + '6304') === crc;
+  if (!body.endsWith('6304')) return false;
+  return crc16(body) === crc;
 }

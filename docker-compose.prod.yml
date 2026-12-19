@@ -1,16 +1,17 @@
-# ===== Kairós Serviços — stack de produção (Dokploy) =====
-# 5 serviços isolados:
-#   - minio       (porta 9000 S3 + 9001 console, storage de imagens)
+# ===== Kairós Serviços — stack de produção 100% ISOLADA =====
+# 5 serviços isolados em rede própria (kairos-servicos-net), sem compartilhar
+# rede, banco, volume ou container com nenhum outro app da VPS:
+#   - minio       (127.0.0.1:9051 S3 + 127.0.0.1:9052 console, storage de imagens)
 #   - minio-setup (init container: cria bucket + policy no primeiro boot)
-#   - api         (porta 3051) — backend Express
-#   - web         (porta 3052) — frontend Vite servido via preview
 #   - pg          (Postgres 16 Alpine, porta interna 5432, SEM expor no host)
+#   - api         (127.0.0.1:3051) — backend Express
+#   - web         (127.0.0.1:3052) — frontend Vite servido via `serve`
 #
-# Domínio público: https://servicos.fbautomacao.space
+# Domínio público: https://servicos.kairostecnologia.com.br
 # Caddy (no host) roteia:
 #   /api/*     → 127.0.0.1:3051
+#   /uploads/* → 127.0.0.1:9051
 #   /          → 127.0.0.1:3052
-#   /uploads/* → 127.0.0.1:9000  (opcional, pra servir direto sem CDN)
 #
 # Tudo em .env, sem segredos hardcoded.
 
@@ -21,8 +22,8 @@ services:
     restart: unless-stopped
     command: server /data --console-address ":9001"
     ports:
-      - "127.0.0.1:9000:9000"
-      - "127.0.0.1:9001:9001"
+      - "127.0.0.1:${KAIROS_SERVICOS_MINIO_PORT:-9051}:9000"
+      - "127.0.0.1:${KAIROS_SERVICOS_MINIO_CONSOLE_PORT:-9052}:9001"
     environment:
       MINIO_ROOT_USER: ${KAIROS_SERVICOS_MINIO_ROOT_USER}
       MINIO_ROOT_PASSWORD: ${KAIROS_SERVICOS_MINIO_ROOT_PASSWORD}
@@ -95,22 +96,23 @@ services:
       PORT: 3051
       DATABASE_URL: postgres://kairos_servicos:${KAIROS_SERVICOS_DB_PASS}@pg:5432/kairos_servicos
       JWT_SECRET: ${KAIROS_SERVICOS_JWT_SECRET}
-      CORS_ORIGIN: https://servicos.fbautomacao.space
+      CORS_ORIGIN: https://${KAIROS_SERVICOS_DOMAIN:-servicos.kairostecnologia.com.br}
       LOG_LEVEL: info
       PIX_KEY: ${PIX_KEY:-02598018796}
       PIX_KEY_TYPE: ${PIX_KEY_TYPE:-cpf}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@kairostecnologia.com.br}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
       # MinIO / S3
       S3_ENDPOINT: http://minio:9000
       S3_REGION: us-east-1
       S3_BUCKET: ${KAIROS_SERVICOS_MINIO_BUCKET}
       S3_ACCESS_KEY: ${KAIROS_SERVICOS_MINIO_ROOT_USER}
       S3_SECRET_KEY: ${KAIROS_SERVICOS_MINIO_ROOT_PASSWORD}
-      S3_PUBLIC_URL: ${KAIROS_SERVICOS_MINIO_PUBLIC_URL:-https://servicos.fbautomacao.space/uploads}
+      S3_PUBLIC_URL: ${KAIROS_SERVICOS_MINIO_PUBLIC_URL:-https://servicos.kairostecnologia.com.br/uploads}
     ports:
-      - "127.0.0.1:3051:3051"
+      - "127.0.0.1:${KAIROS_SERVICOS_API_PORT:-3051}:3051"
     networks:
       - kairos-servicos-net
-      - dokploy-network
     healthcheck:
       test: ['CMD', 'wget', '-qO-', 'http://localhost:3051/health']
       interval: 30s
@@ -127,15 +129,15 @@ services:
       context: .
       dockerfile: Dockerfile.web
       args:
-        VITE_API_URL: https://servicos.fbautomacao.space/api
+        VITE_API_URL: https://${KAIROS_SERVICOS_DOMAIN:-servicos.kairostecnologia.com.br}/api
     container_name: kairos-servicos-web
     restart: unless-stopped
     depends_on:
       - api
     ports:
-      - "127.0.0.1:3052:3000"
+      - "127.0.0.1:${KAIROS_SERVICOS_WEB_PORT:-3052}:3000"
     networks:
-      - dokploy-network
+      - kairos-servicos-net
     deploy:
       resources:
         limits:
@@ -143,11 +145,8 @@ services:
 
 networks:
   kairos-servicos-net:
-    external: true
     name: kairos-servicos-net
-  dokploy-network:
-    external: true
-    name: dokploy-network
+    driver: bridge
 
 volumes:
   kairos-servicos-pg-data:

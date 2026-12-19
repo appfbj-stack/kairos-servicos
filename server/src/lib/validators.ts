@@ -6,13 +6,14 @@
 import { z } from 'zod';
 
 export const userRoleSchema = z.enum(['cliente', 'profissional', 'empresa', 'admin']);
+export const publicRegisterRoleSchema = z.enum(['cliente', 'profissional', 'empresa']);
 
 export const registerSchema = z.object({
   nome: z.string().min(2).max(200),
   email: z.string().email().max(200),
   password: z.string().min(8).max(100),
   telefone: z.string().min(8).max(20).optional(),
-  role: userRoleSchema.default('cliente'),
+  role: publicRegisterRoleSchema.default('cliente'),
   cityId: z.string().uuid().optional(),
   neighborhoodId: z.string().uuid().optional(),
 });
@@ -157,6 +158,10 @@ export type CreatePixRechargeInput = z.infer<typeof createPixRechargeSchema>;
 export const adminUpdateListingStatusSchema = z.object({
   status: z.enum(['pendente', 'ativo', 'bloqueado']),
   motivo: z.string().max(500).optional(),
+});
+
+export const adminUpdateUserStatusSchema = z.object({
+  ativo: z.boolean(),
 });
 
 export type AdminUpdateListingStatusInput = z.infer<typeof adminUpdateListingStatusSchema>;

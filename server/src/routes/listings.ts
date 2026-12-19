@@ -46,8 +46,8 @@ router.get(
     const f = searchListingsSchema.parse(req.query);
     const filters: SQL[] = [];
 
-    // Por padrão só mostra ativos (admin pode ver pendentes passando status)
-    if (f.status) {
+    // Por padrão só mostra ativos (apenas admin pode consultar pendentes/bloqueados)
+    if (f.status && req.user?.role === 'admin') {
       filters.push(eq(listings.status, f.status));
     } else {
       filters.push(eq(listings.status, 'ativo'));
@@ -132,8 +132,11 @@ router.post(
       ? new Date(Date.now() + 180 * 24 * 60 * 60 * 1000) // 6 meses
       : null;
 
+    const { latitude, longitude, ...rest } = data;
     const [created] = await db.insert(listings).values({
-      ...data,
+      ...rest,
+      latitude: latitude !== undefined ? latitude.toString() : undefined,
+      longitude: longitude !== undefined ? longitude.toString() : undefined,
       userId: req.user!.id,
       tipo: req.user!.role as 'profissional' | 'empresa',
       status: 'pendente', // admin aprova
@@ -161,8 +164,14 @@ router.patch(
       throw new HttpError(403, 'forbidden', 'Você só pode editar seu próprio anúncio');
     }
 
+    const { latitude, longitude, ...rest } = data;
     const [updated] = await db.update(listings)
-      .set({ ...data, atualizadoEm: new Date() })
+      .set({
+        ...rest,
+        ...(latitude !== undefined ? { latitude: latitude.toString() } : {}),
+        ...(longitude !== undefined ? { longitude: longitude.toString() } : {}),
+        atualizadoEm: new Date(),
+      })
       .where(eq(listings.id, req.params.id!))
       .returning();
 
@@ -262,11 +271,15 @@ router.post(
       throw new HttpError(400, 'invalid_tipo', 'tipo deve ser whatsapp ou telefone');
     }
 
-    const field = tipo === 'whatsapp' ? listings.cliquesWhatsapp : listings.cliquesTelefone;
-
-    await db.update(listings)
-      .set({ [field.name]: sql`${field} + 1` })
-      .where(eq(listings.id, req.params.id!));
+    if (tipo === 'whatsapp') {
+      await db.update(listings)
+        .set({ cliquesWhatsapp: sql`${listings.cliquesWhatsapp} + 1` })
+        .where(eq(listings.id, req.params.id!));
+    } else {
+      await db.update(listings)
+        .set({ cliquesTelefone: sql`${listings.cliquesTelefone} + 1` })
+        .where(eq(listings.id, req.params.id!));
+    }
 
     return res.json({ ok: true });
   }),

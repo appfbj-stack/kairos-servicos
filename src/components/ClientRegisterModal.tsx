@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { City, User as UserType } from '../types.ts';
 import { StorageService } from '../services/storage.ts';
+import { syncClientRegistrationToBackend } from '../services/backendSync.ts';
 
 interface ClientRegisterModalProps {
   isOpen: boolean;
@@ -78,7 +79,7 @@ export const ClientRegisterModal: React.FC<ClientRegisterModalProps> = ({
     setTelefone(formatPhone(e.target.value));
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage('');
 
@@ -98,6 +99,13 @@ export const ClientRegisterModal: React.FC<ClientRegisterModalProps> = ({
     setIsSubmitting(true);
 
     try {
+      await syncClientRegistrationToBackend({
+        nome: nome.trim(),
+        email: email.trim() || undefined,
+        whatsapp: cleanDigits,
+        cidadeId: selectedCity.id,
+      }).catch((err) => console.warn('[ClientRegisterModal] sync backend falhou:', err));
+
       const newUser = StorageService.registerClient({
         nome: nome.trim(),
         email: email.trim() || undefined,

@@ -232,3 +232,38 @@ export interface DistanceFilterOptions {
   sortByProximity: boolean;
 }
 
+export interface Listing {
+  id: string;
+  userId: string;
+  tipo: 'profissional' | 'empresa';
+  categoryId: string;
+  nome: string;
+  imagemUrl?: string | null;
+  descricao?: string | null;
+  whatsapp: string;
+  telefone?: string | null;
+  emailPublico?: string | null;
+  cityId: string;
+  neighborhoodId?: string | null;
+  endereco?: string | null;
+  latitude?: string | number | null;
+  longitude?: string | number | null;
+  site?: string | null;
+  instagram?: string | null;
+  servicos: string[];
+  status: 'pendente' | 'ativo' | 'bloqueado';
+  motivoStatus?: string | null;
+  creditos: number;
+  creditosExpiraEm?: string | null;
+  planoAtual?: string | null;
+  planoStatus?: string | null;
+  anuncioAtivo: boolean;
+  anuncioExpiraEm?: string | null;
+  visualizacoes: number;
+  cliquesWhatsapp: number;
+  cliquesTelefone: number;
+  criadoEm: string;
+  atualizadoEm: string;
+}
+
+

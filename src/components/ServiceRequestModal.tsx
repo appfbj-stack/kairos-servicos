@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { City, Professional, ServiceCategory, User } from '../types.ts';
 import { StorageService } from '../services/storage.ts';
+import { syncServiceRequestToBackend } from '../services/backendSync.ts';
 
 interface ServiceRequestModalProps {
   isOpen: boolean;
@@ -109,18 +110,31 @@ export const ServiceRequestModal: React.FC<ServiceRequestModalProps> = ({
 
   const currentCategory = categories.find(c => c.id === categoriaId);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!descricao.trim()) return;
 
     setIsSubmitting(true);
-    setTimeout(() => {
+    try {
+      const finalServico =
+        servico || (currentCategory?.servicosExemplos?.[0] || currentCategory?.servicosPadrao?.[0] || 'Serviço Geral');
+
+      await syncServiceRequestToBackend({
+        categoryId: categoriaId,
+        servico: finalServico,
+        descricao,
+        cityId: selectedCity.id,
+        clienteWhatsapp,
+        clienteNome,
+        urgencia,
+      }).catch((err) => console.warn('[ServiceRequestModal] sync backend falhou:', err));
+
       const newReq = StorageService.createServiceRequest({
         clienteId: activeUser.id,
         clienteNome,
         clienteWhatsapp,
         categoriaId,
-        servico: servico || (currentCategory?.servicosExemplos?.[0] || currentCategory?.servicosPadrao?.[0] || 'Serviço Geral'),
+        servico: finalServico,
         descricao,
         cidadeId: selectedCity.id,
         bairro,
@@ -142,14 +156,15 @@ export const ServiceRequestModal: React.FC<ServiceRequestModalProps> = ({
         );
       }
 
-      setIsSubmitting(false);
       setSubmittedSuccess(true);
       setTimeout(() => {
         setSubmittedSuccess(false);
         onClose();
         onSuccess();
       }, 1500);
-    }, 400);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (

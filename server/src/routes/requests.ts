@@ -105,24 +105,19 @@ router.get(
   }),
 );
 
-/** POST /requests — criar pedido (logado ou anônimo) */
+/** POST /requests — criar pedido (requer login) */
 router.post(
   '/',
+  requireAuth,
   asyncHandler(async (req: Request, res: Response) => {
     const data = createRequestSchema.parse(req.body);
 
-    let clienteId: string | null = null;
-    let clienteNome = data.clienteNome ?? 'Anônimo';
-    let clienteWhatsapp = data.clienteWhatsapp;
-
-    if (req.user) {
-      clienteId = req.user.id;
-      clienteNome = req.user.nome;
-      clienteWhatsapp = req.user.telefone ?? data.clienteWhatsapp;
-    }
+    const clienteId = req.user!.id;
+    const clienteNome = data.clienteNome ?? req.user!.nome;
+    const clienteWhatsapp = data.clienteWhatsapp || req.user!.telefone || '';
 
     const [created] = await db.insert(serviceRequests).values({
-      clienteId: clienteId ?? (null as never), // será string se logado, null se anônimo (Drizzle aceita null)
+      clienteId,
       clienteNome,
       clienteWhatsapp,
       categoryId: data.categoryId,
@@ -153,7 +148,15 @@ router.patch(
 
     const isOwner = existing.clienteId === req.user!.id;
     const isAdmin = req.user!.role === 'admin';
-    const isChosen = existing.profissionalEscolhidoId === req.user!.id; // simplificado
+    let isChosen = false;
+    if (existing.profissionalEscolhidoId) {
+      const [chosenListing] = await db
+        .select({ userId: listings.userId })
+        .from(listings)
+        .where(eq(listings.id, existing.profissionalEscolhidoId))
+        .limit(1);
+      isChosen = chosenListing?.userId === req.user!.id;
+    }
 
     if (!isOwner && !isAdmin && !isChosen) {
       throw new HttpError(403, 'forbidden');

@@ -27,7 +27,7 @@ const PUBLIC_KEYS = new Set([
 
 /** GET /settings/public — chaves públicas (sem auth) */
 router.get(
-  '/public',
+  '/settings/public',
   asyncHandler(async (_req: Request, res: Response) => {
     const rows = await db.select().from(settings);
     const map: Record<string, unknown> = {};

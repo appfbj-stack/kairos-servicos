@@ -58,6 +58,95 @@ interface AuditRow {
 
 export function AdminBackendPanel() {
   const [tab, setTab] = useState<Tab>('dashboard');
+  const [authState, setAuthState] = useState<'checking' | 'unauthenticated' | 'authenticated'>('checking');
+  const [adminEmail, setAdminEmail] = useState('');
+  const [adminPassword, setAdminPassword] = useState('');
+  const [loginError, setLoginError] = useState<string | null>(null);
+  const [loggingIn, setLoggingIn] = useState(false);
+
+  useEffect(() => {
+    void api.AuthApi.me()
+      .then(({ user }) => {
+        setAuthState(user.role === 'admin' ? 'authenticated' : 'unauthenticated');
+      })
+      .catch(() => setAuthState('unauthenticated'));
+  }, []);
+
+  const handleAdminLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoginError(null);
+    setLoggingIn(true);
+    try {
+      const { user } = await api.AuthApi.login(adminEmail.trim(), adminPassword);
+      if (user.role !== 'admin') {
+        setLoginError('Esta conta não tem permissão de administrador.');
+        return;
+      }
+      setAuthState('authenticated');
+    } catch (err) {
+      setLoginError(err instanceof Error ? err.message : 'Email ou senha inválidos.');
+    } finally {
+      setLoggingIn(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    await api.AuthApi.logout().catch(() => undefined);
+    setAuthState('unauthenticated');
+  };
+
+  if (authState === 'checking') {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center text-slate-600">
+        <Loader2 className="w-5 h-5 animate-spin mr-2" /> Verificando sessão administrativa...
+      </div>
+    );
+  }
+
+  if (authState === 'unauthenticated') {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+        <form onSubmit={handleAdminLogin} className="w-full max-w-md bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+          <div className="flex items-center gap-2 text-slate-900">
+            <LayoutDashboard className="w-5 h-5 text-teal-600" />
+            <h1 className="text-lg font-bold">Acesso Administrativo · Kairós Serviços</h1>
+          </div>
+          <p className="text-xs text-slate-500">Entre com sua conta de administrador para aprovar anúncios, confirmar PIX e gerenciar configurações.</p>
+          {loginError && (
+            <div className="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-xs text-red-700">{loginError}</div>
+          )}
+          <div>
+            <label className="block text-xs font-medium text-slate-700 mb-1">E-mail</label>
+            <input
+              type="email"
+              required
+              value={adminEmail}
+              onChange={(e) => setAdminEmail(e.target.value)}
+              placeholder="admin@kairostecnologia.com.br"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-slate-700 mb-1">Senha</label>
+            <input
+              type="password"
+              required
+              value={adminPassword}
+              onChange={(e) => setAdminPassword(e.target.value)}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={loggingIn}
+            className="w-full rounded-lg bg-teal-600 text-white py-2.5 text-sm font-semibold hover:bg-teal-700 disabled:opacity-50"
+          >
+            {loggingIn ? 'Entrando...' : 'Entrar no Painel Admin'}
+          </button>
+        </form>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -66,7 +155,14 @@ export function AdminBackendPanel() {
         <div className="max-w-7xl mx-auto flex items-center gap-3">
           <LayoutDashboard className="w-6 h-6 text-teal-400" />
           <h1 className="text-xl font-bold">Painel Admin · Kairós Serviços</h1>
-          <span className="ml-auto text-xs text-slate-400">backend conectado</span>
+          <span className="ml-auto text-xs text-teal-300">backend conectado</span>
+          <button
+            type="button"
+            onClick={() => void handleLogout()}
+            className="text-xs px-3 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200"
+          >
+            Sair
+          </button>
         </div>
       </div>
 

@@ -2,8 +2,8 @@
  * Storage Adapter — decide se usa API real ou localStorage.
  *
  * Quando VITE_API_URL tá configurada:
- *   - Reads (get*) → API com fallback pra OfflineCache
- *   - Writes (create*/update*/register*/delete*) → API + atualiza cache
+ *   - Reads (get) → API com fallback pra OfflineCache
+ *   - Writes (create/update/register/delete) → API + atualiza cache
  *
  * Quando VITE_API_URL tá vazia:
  *   - Comporta como antes (100% localStorage)
@@ -156,15 +156,16 @@ export const StorageAdapter = {
     return found;
   },
 
-  async register(data: Omit<User, 'id' | 'criadoEm'> & { password?: string }): Promise<User> {
+  async register(data: Omit<User, 'id' | 'criadoEm'> & { password?: string; neighborhoodId?: string }): Promise<User> {
     if (USE_API) {
       if (!data.password) throw new Error('Senha obrigatória no modo API');
+      const publicRole = data.role === 'admin' ? 'cliente' : data.role;
       const { user } = await api.AuthApi.register({
         nome: data.nome,
         email: data.email,
         password: data.password,
         telefone: data.telefone,
-        role: data.role,
+        role: publicRole,
         cityId: data.cidadeId,
         neighborhoodId: data.neighborhoodId,
       });
@@ -266,10 +267,10 @@ export const StorageAdapter = {
       clienteId: 'local',
       clienteNome: data.clienteNome ?? 'Anônimo',
       clienteWhatsapp: data.clienteWhatsapp,
-      categoryId: data.categoryId,
+      categoriaId: data.categoryId,
       servico: data.servico,
       descricao: data.descricao,
-      cityId: data.cityId,
+      cidadeId: data.cityId,
       bairro: '',
       dataDesejada: '',
       horarioPreferencia: 'qualquer',

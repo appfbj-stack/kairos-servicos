@@ -15,6 +15,10 @@ import {
 } from 'lucide-react';
 import { City, ServiceCategory, Professional, User } from '../types.ts';
 import { StorageService } from '../services/storage.ts';
+import {
+  syncClientRegistrationToBackend,
+  syncProfessionalRegistrationToBackend,
+} from '../services/backendSync.ts';
 
 import heroProImg from '../assets/images/lp_hero_pro_1797670427077.jpg';
 import heroClientImg from '../assets/images/lp_hero_client_1797670427125.jpg';
@@ -173,7 +177,7 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
     setProServicos(prev => prev.filter(item => item !== srv));
   };
 
-  const handleSubmitProfessional = (e: React.FormEvent) => {
+  const handleSubmitProfessional = async (e: React.FormEvent) => {
     e.preventDefault();
     const errs: Record<string, string> = {};
 
@@ -196,14 +200,26 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
 
     setProSubmitting(true);
     try {
+      const descricaoFinal =
+        proDescricao.trim() ||
+        `Profissional autônomo em ${selectedCity.nome} (${proBairroBase}) disponível para orçamentos e atendimento direto via WhatsApp.`;
+      await syncProfessionalRegistrationToBackend({
+        nome: proNome.trim(),
+        email: proEmail.trim() || undefined,
+        whatsapp: proWhatsapp,
+        telefone: proWhatsapp,
+        categoriaId: proCategoriaId,
+        cidadeId: selectedCity.id,
+        descricao: descricaoFinal,
+        servicos: proServicos,
+      }).catch((err) => console.warn('[LandingCaptureView] sync pro backend falhou:', err));
+
       const result = StorageService.registerProfessional({
         nome: proNome.trim(),
         tituloProfissional: proTitulo.trim(),
         categoriaId: proCategoriaId,
         servicos: proServicos,
-        descricao:
-          proDescricao.trim() ||
-          `Profissional autônomo em ${selectedCity.nome} (${proBairroBase}) disponível para orçamentos e atendimento direto via WhatsApp.`,
+        descricao: descricaoFinal,
         bairrosAtendidos: proAtendeTodaCidade ? cityNeighborhoods : [proBairroBase],
         bairroBase: proBairroBase,
         whatsapp: proWhatsapp,
@@ -221,7 +237,7 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
     }
   };
 
-  const handleSubmitClient = (e: React.FormEvent) => {
+  const handleSubmitClient = async (e: React.FormEvent) => {
     e.preventDefault();
     setCliError('');
 
@@ -238,6 +254,13 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
 
     setCliSubmitting(true);
     try {
+      await syncClientRegistrationToBackend({
+        nome: cliNome.trim(),
+        email: cliEmail.trim() || undefined,
+        whatsapp: cleanWhats,
+        cidadeId: selectedCity.id,
+      }).catch((err) => console.warn('[LandingCaptureView] sync cli backend falhou:', err));
+
       const created = StorageService.registerClient({
         nome: cliNome.trim(),
         email: cliEmail.trim() || undefined,

@@ -16,7 +16,7 @@ import { db } from '../db/client.ts';
 import { users, listings, pixTransactions, auditLogs, serviceRequests } from '../db/schema.ts';
 import { asyncHandler, HttpError } from '../middleware/error.ts';
 import { requireAuth, requireRole } from '../middleware/auth.ts';
-import { adminUpdateListingStatusSchema } from '../lib/validators.ts';
+import { adminUpdateListingStatusSchema, adminUpdateUserStatusSchema } from '../lib/validators.ts';
 import { logger } from '../lib/logger.ts';
 
 const router = Router();
@@ -116,7 +116,23 @@ router.patch(
 router.get(
   '/users',
   asyncHandler(async (_req: Request, res: Response) => {
-    const rows = await db.select().from(users).orderBy(desc(users.criadoEm)).limit(200);
+    const rows = await db
+      .select({
+        id: users.id,
+        nome: users.nome,
+        email: users.email,
+        telefone: users.telefone,
+        role: users.role,
+        cityId: users.cityId,
+        neighborhoodId: users.neighborhoodId,
+        avatarUrl: users.avatarUrl,
+        ativo: users.ativo,
+        criadoEm: users.criadoEm,
+        atualizadoEm: users.atualizadoEm,
+      })
+      .from(users)
+      .orderBy(desc(users.criadoEm))
+      .limit(200);
     return res.json({ users: rows });
   }),
 );
@@ -125,12 +141,20 @@ router.get(
 router.patch(
   '/users/:id/status',
   asyncHandler(async (req: Request, res: Response) => {
-    const { ativo } = req.body as { ativo: boolean };
+    const { ativo } = adminUpdateUserStatusSchema.parse(req.body);
 
     const [updated] = await db.update(users)
       .set({ ativo, atualizadoEm: new Date() })
       .where(eq(users.id, req.params.id!))
-      .returning();
+      .returning({
+        id: users.id,
+        nome: users.nome,
+        email: users.email,
+        telefone: users.telefone,
+        role: users.role,
+        ativo: users.ativo,
+        atualizadoEm: users.atualizadoEm,
+      });
 
     if (!updated) throw new HttpError(404, 'not_found');
 

@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { City, ServiceCategory, Professional, User } from '../types.ts';
 import { StorageService } from '../services/storage.ts';
+import { syncProfessionalRegistrationToBackend } from '../services/backendSync.ts';
 
 interface ProfessionalRegisterModalProps {
   isOpen: boolean;
@@ -306,7 +307,7 @@ export const ProfessionalRegisterModal: React.FC<ProfessionalRegisterModalProps>
   };
 
   // Handle submit
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!validate()) return;
 
@@ -320,13 +321,27 @@ export const ProfessionalRegisterModal: React.FC<ProfessionalRegisterModalProps>
         : [bairroBase];
 
       const avatar = customAvatarUrl.trim() || selectedAvatar;
+      const descricaoFinal =
+        descricao.trim() ||
+        `Profissional dedicado com ampla experiência em ${selectedCity.nome} e região. Atendimento rápido, com garantia e orçamento direto pelo WhatsApp.`;
+
+      await syncProfessionalRegistrationToBackend({
+        nome: nome.trim(),
+        email: email.trim() || undefined,
+        whatsapp,
+        telefone: whatsapp,
+        categoriaId,
+        cidadeId: selectedCity.id,
+        descricao: descricaoFinal,
+        servicos,
+      }).catch((err) => console.warn('[ProfessionalRegisterModal] sync backend falhou:', err));
 
       const result = StorageService.registerProfessional({
         nome: nome.trim(),
         tituloProfissional: tituloProfissional.trim(),
         categoriaId,
         servicos,
-        descricao: descricao.trim() || `Profissional dedicado com ampla experiência em ${selectedCity.nome} e região. Atendimento rápido, com garantia e orçamento direto pelo WhatsApp.`,
+        descricao: descricaoFinal,
         bairrosAtendidos: finalBairros,
         bairroBase,
         whatsapp,

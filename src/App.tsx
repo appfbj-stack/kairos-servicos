@@ -34,6 +34,7 @@ import {
   DistanceFilterOptions
 } from './types.ts';
 import { StorageService } from './services/storage.ts';
+import { bootstrapFromBackend } from './services/backendSync.ts';
 
 // Components
 import { Navbar } from './components/Navbar.tsx';
@@ -204,6 +205,42 @@ export default function App() {
     setAuditLogs(StorageService.getAuditLogs());
     setActiveUser(StorageService.getActiveUser());
   };
+
+  // Hidrata dados reais da API PostgreSQL no boot (cidades, bairros, categorias, anúncios e sessão)
+  useEffect(() => {
+    let cancelled = false;
+    void bootstrapFromBackend().then((data) => {
+      if (cancelled || !data) return;
+      if (data.cities.length > 0) {
+        setCities(data.cities);
+        setSelectedCityId((prev) => {
+          const exists = data.cities.some((c) => c.id === prev);
+          if (exists) return prev;
+          const primary = data.cities.find((c) => c.cidadePrincipal) ?? data.cities[0];
+          StorageService.setSelectedCityId(primary.id);
+          return primary.id;
+        });
+      }
+      if (data.categories.length > 0) {
+        setCategories(data.categories);
+      }
+      if (data.professionals.length > 0) {
+        setProfessionals(data.professionals);
+      }
+      if (data.businesses.length > 0) {
+        setBusinesses(data.businesses);
+      }
+      if (data.user) {
+        setActiveUser(data.user);
+      }
+      if (data.requests.length > 0) {
+        setRequests(data.requests);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleResetData = () => {
     setIsResetConfirmOpen(true);

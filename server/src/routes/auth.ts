@@ -10,12 +10,11 @@ import { Router, type Request, type Response } from 'express';
 import bcrypt from 'bcryptjs';
 import { eq } from 'drizzle-orm';
 import { db } from '../db/client.ts';
-import { users, listings } from '../db/schema.ts';
+import { users } from '../db/schema.ts';
 import { COOKIE_NAME, COOKIE_OPTIONS, signToken } from '../lib/jwt.ts';
 import { loginSchema, registerSchema } from '../lib/validators.ts';
 import { asyncHandler, HttpError } from '../middleware/error.ts';
 import { requireAuth } from '../middleware/auth.ts';
-import { logger } from '../lib/logger.ts';
 
 const router = Router();
 
@@ -48,22 +47,6 @@ router.post(
 
     if (!user) {
       throw new Error('Falha ao inserir usuário');
-    }
-
-    // Se for anunciante (profissional/empresa), cria listing pendente.
-    // O cadastro do listing em si é separado (Fase 3) — aqui só deixa a estrutura pronta.
-    if (data.role === 'profissional' || data.role === 'empresa') {
-      const freeCredits = 10; // virá de settings na Fase 5
-      await db.insert(listings).values({
-        userId: user.id,
-        tipo: data.role,
-        nome: data.nome,
-        whatsapp: data.telefone ?? '',
-        categoryId: undefined as never, // usuário completa depois
-        cityId: data.cityId ?? undefined as never,
-        status: 'pendente',
-        creditos: freeCredits,
-      }).catch((err) => logger.warn({ err }, 'listing seed falhou — usuário deve completar depois'));
     }
 
     const token = signToken({ sub: user.id, email: user.email, role: user.role });

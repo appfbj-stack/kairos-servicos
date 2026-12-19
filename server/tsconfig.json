@@ -17,6 +17,7 @@
     "allowImportingTsExtensions": true,
     "declaration": false,
     "sourceMap": true,
+    "typeRoots": ["./node_modules/@types"],
     "paths": {
       "@/*": ["./src/*"]
     }
