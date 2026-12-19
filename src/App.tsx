@@ -18,7 +18,9 @@ import {
   Building2,
   Users,
   Navigation,
-  Store
+  Store,
+  CheckCircle2,
+  Briefcase
 } from 'lucide-react';
 import {
   City,
@@ -35,6 +37,7 @@ import {
 } from './types.ts';
 import { StorageService } from './services/storage.ts';
 import { bootstrapFromBackend } from './services/backendSync.ts';
+import { getCityNeighborhoods } from './data/sorocabaNeighborhoods.ts';
 
 // Components
 import { Navbar } from './components/Navbar.tsx';
@@ -581,6 +584,7 @@ export default function App() {
               }}
               onOpenRegisterPro={() => setIsRegisterProModalOpen(true)}
               onOpenRegisterClient={() => setIsRegisterClientModalOpen(true)}
+              onOpenRegisterBusiness={() => setIsBusinessRegisterModalOpen(true)}
               onOpenLandingPage={openLandingPage}
             />
 
@@ -657,19 +661,166 @@ export default function App() {
               </div>
             </section>
 
+            {/* Transparent Overview: What Kairós Serviços Offers for Clients, Pros & Stores */}
+            <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 border-t border-slate-200/80">
+              <div className="text-center max-w-2xl mx-auto mb-7">
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-50 border border-teal-200 text-teal-800 text-xs font-bold mb-2">
+                  <ShieldCheck className="w-3.5 h-3.5 text-teal-600" />
+                  <span>Transparência Total • Sem Surpresas</span>
+                </div>
+                <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+                  O que o Kairós Serviços oferece em {selectedCity.nome}
+                </h2>
+                <p className="text-sm text-slate-600 mt-1.5">
+                  Veja exatamente o que é gratuito, como funcionam os planos e o que cada perfil pode fazer na plataforma.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                {/* Card 1: Para Clientes */}
+                <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs flex flex-col justify-between">
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-teal-50 text-teal-800 text-xs font-bold">
+                        <Users className="w-3.5 h-3.5" /> Para Clientes
+                      </span>
+                      <span className="text-xs font-black text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full">
+                        100% Grátis
+                      </span>
+                    </div>
+                    <h3 className="text-lg font-extrabold text-slate-900">
+                      Encontre profissionais e lojas perto de você
+                    </h3>
+                    <ul className="space-y-2 text-xs text-slate-600">
+                      <li className="flex items-start gap-2">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                        <span><strong>Sem mensalidade e sem CPF:</strong> cadastro rápido protegido pela LGPD.</span>
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                        <span><strong>Busca por bairro:</strong> todos os bairros de Sorocaba e região com filtro rápido.</span>
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                        <span><strong>Contato direto:</strong> peça orçamento ou fale com lojas pelo WhatsApp, telefone ou Google Maps.</span>
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                        <span><strong>Privacidade:</strong> seu WhatsApp não fica público no site.</span>
+                      </li>
+                    </ul>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setIsRegisterClientModalOpen(true)}
+                    className="mt-5 w-full py-2.5 px-4 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold transition cursor-pointer"
+                  >
+                    Cadastrar Grátis como Cliente
+                  </button>
+                </div>
+
+                {/* Card 2: Para Profissionais */}
+                <div className="bg-white rounded-2xl border-2 border-amber-400 p-6 shadow-sm flex flex-col justify-between relative">
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 text-xs font-bold">
+                        <Briefcase className="w-3.5 h-3.5" /> Para Profissionais
+                      </span>
+                      <span className="text-xs font-black text-amber-900 bg-amber-100 px-2.5 py-1 rounded-full">
+                        5 Créditos Grátis
+                      </span>
+                    </div>
+                    <h3 className="text-lg font-extrabold text-slate-900">
+                      Receba pedidos sem pagar comissão
+                    </h3>
+                    <ul className="space-y-2 text-xs text-slate-600">
+                      <li className="flex items-start gap-2">
+                        <CheckCircle2 className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                        <span><strong>Teste grátis:</strong> comece com 5 créditos (5 contatos de clientes) sem cartão.</span>
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <CheckCircle2 className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                        <span><strong>Planos mensais automáticos:</strong> Básico <strong>R$ 29,90</strong> (20 créditos), Profissional <strong>R$ 49,90</strong> (50 créditos) e Premium <strong>R$ 79,90</strong> (80 créditos).</span>
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <CheckCircle2 className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                        <span><strong>Zero comissão:</strong> 100% do valor do serviço fechado fica com você.</span>
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <CheckCircle2 className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                        <span><strong>Sem fidelidade:</strong> não cobramos taxa por serviço nem exigimos CPF no cadastro.</span>
+                      </li>
+                    </ul>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setIsRegisterProModalOpen(true)}
+                    className="mt-5 w-full py-2.5 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black transition cursor-pointer"
+                  >
+                    Cadastrar Grátis (5 Créditos)
+                  </button>
+                </div>
+
+                {/* Card 3: Para Lojas & Comércios */}
+                <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs flex flex-col justify-between">
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 text-xs font-bold">
+                        <Store className="w-3.5 h-3.5" /> Para Lojas & Comércios
+                      </span>
+                      <span className="text-xs font-black text-emerald-800 bg-emerald-100 px-2.5 py-1 rounded-full">
+                        R$ 30,00 / mês
+                      </span>
+                    </div>
+                    <h3 className="text-lg font-extrabold text-slate-900">
+                      Divulgue sua loja para quem mora perto
+                    </h3>
+                    <ul className="space-y-2 text-xs text-slate-600">
+                      <li className="flex items-start gap-2">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                        <span><strong>Banner na vitrine:</strong> logotipo, descrição curta, telefone e botão direto para o WhatsApp da loja.</span>
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                        <span><strong>Rota no mapa:</strong> clientes acham seu endereço no Google Maps com 1 clique.</span>
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                        <span><strong>Painel próprio:</strong> você mesmo edita logo, descrição, WhatsApp e endereço quando quiser.</span>
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                        <span><strong>Ativação automática:</strong> liberação imediata no pagamento e pausa automática se não renovar.</span>
+                      </li>
+                    </ul>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setIsBusinessRegisterModalOpen(true)}
+                    className="mt-5 w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition cursor-pointer"
+                  >
+                    Divulgar Minha Loja (R$ 30/mês)
+                  </button>
+                </div>
+              </div>
+            </section>
+
             {/* How It Works Teaser Banner */}
             <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
               <div className="bg-gradient-to-r from-teal-900 to-slate-900 rounded-3xl p-8 text-white flex flex-col md:flex-row items-center justify-between gap-6 shadow-xl">
                 <div className="space-y-2 max-w-xl">
                   <div className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-300 bg-amber-400/20 px-3 py-1 rounded-full">
                     <Zap className="w-3.5 h-3.5" />
-                    <span>Cadastro Grátis • 5 Créditos de Teste (5 Clientes)</span>
+                    <span>Profissionais: 5 Créditos Grátis • Lojas: R$ 30,00/mês</span>
                   </div>
                   <h3 className="text-2xl font-extrabold text-white">
                     Você é profissional autônomo ou tem uma loja em {selectedCity.nome}?
                   </h3>
                   <p className="text-sm text-teal-100 leading-relaxed">
-                    Cadastre-se sem pagar nada hoje e ganhe 5 créditos de teste para liberar o telefone de 5 clientes e fechar seus primeiros trabalhos. Depois que acabar o teste, você recarrega apenas os créditos que usar.
+                    Profissionais começam com 5 créditos grátis e planos a partir de R$ 29,90/mês. Lojas e comércios locais anunciam com banner, WhatsApp direto e mapa por R$ 30,00/mês.
                   </p>
                 </div>
 
@@ -677,16 +828,24 @@ export default function App() {
                   <button
                     id="btn-home-promo-register-pro"
                     onClick={() => setIsRegisterProModalOpen(true)}
-                    className="px-6 py-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-sm transition text-center cursor-pointer shadow-md"
+                    className="px-5 py-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-sm transition text-center cursor-pointer shadow-md"
                   >
-                    Cadastrar como Profissional
+                    Sou Profissional
+                  </button>
+
+                  <button
+                    id="btn-home-promo-register-business"
+                    onClick={() => setIsBusinessRegisterModalOpen(true)}
+                    className="px-5 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm transition text-center cursor-pointer shadow-md"
+                  >
+                    Divulgar Loja (R$ 30/mês)
                   </button>
 
                   <button
                     onClick={() => setCurrentTab('como_funciona')}
-                    className="px-6 py-3 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold text-sm transition text-center cursor-pointer border border-white/20"
+                    className="px-5 py-3 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold text-sm transition text-center cursor-pointer border border-white/20"
                   >
-                    Saiba Como Funciona
+                    Como Funciona
                   </button>
                 </div>
               </div>
@@ -770,7 +929,7 @@ export default function App() {
                     className="w-full py-2 px-3 rounded-xl border border-slate-300 text-xs bg-white focus:ring-2 focus:ring-teal-500"
                   >
                     <option value="">Todos os Bairros de {selectedCity.nome}</option>
-                    {(selectedCity.bairrosPrincipais || selectedCity.bairros || []).map((b: string, idx: number) => (
+                    {getCityNeighborhoods(selectedCity).map((b: string, idx: number) => (
                       <option key={idx} value={b}>
                         {b}
                       </option>
@@ -914,10 +1073,10 @@ export default function App() {
               <button
                 onClick={() => setIsBusinessRegisterModalOpen(true)}
                 className="flex items-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-700 hover:to-amber-600 text-white text-xs font-black shadow-md transition cursor-pointer self-start sm:self-auto shrink-0"
-                title="Cadastre sua empresa e pague taxa via PIX"
+                title="Divulgue sua loja por R$ 30,00/mês com WhatsApp direto e mapa"
               >
                 <PlusCircle className="w-4 h-4" />
-                <span>Anuncie Sua Loja (Taxa PIX)</span>
+                <span>Divulgar Minha Loja (R$ 30/mês)</span>
               </button>
             </div>
 
@@ -953,7 +1112,7 @@ export default function App() {
                   Todos os Bairros
                 </button>
 
-                {(selectedCity.bairrosPrincipais || selectedCity.bairros || []).map((bairroName: string, idx: number) => {
+                {getCityNeighborhoods(selectedCity).slice(0, 20).map((bairroName: string, idx: number) => {
                   const isSelected = selectedNeighborhood === bairroName;
                   const count = businesses.filter(
                     b => b.cidadeId === selectedCityId && b.bairro === bairroName && b.status === 'ATIVO'
@@ -1019,7 +1178,7 @@ export default function App() {
                     className="w-full py-2 px-3 rounded-xl border border-slate-300 text-xs bg-white focus:ring-2 focus:ring-amber-500 font-medium"
                   >
                     <option value="">Todos os Bairros de {selectedCity.nome}</option>
-                    {(selectedCity.bairrosPrincipais || selectedCity.bairros || []).map((b: string, idx: number) => (
+                    {getCityNeighborhoods(selectedCity).map((b: string, idx: number) => (
                       <option key={idx} value={b}>
                         {b}
                       </option>
@@ -1096,6 +1255,7 @@ export default function App() {
             onGoToBizs={() => setCurrentTab('empresas')}
             onOpenRegisterPro={() => setIsRegisterProModalOpen(true)}
             onOpenRegisterClient={() => setIsRegisterClientModalOpen(true)}
+            onOpenRegisterBusiness={() => setIsBusinessRegisterModalOpen(true)}
           />
         )}
 

@@ -271,7 +271,7 @@ export const ProfessionalDashboardView: React.FC<ProfessionalDashboardViewProps>
             className="px-5 py-3 rounded-2xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-500 hover:to-amber-600 text-slate-950 font-extrabold text-xs transition flex items-center justify-center gap-2 shadow-lg shadow-amber-500/20 cursor-pointer"
           >
             <QrCode className="w-4 h-4" />
-            <span>Recarregar 10 Créditos (R$ 9,99 via PIX)</span>
+            <span>Assinar Plano de Créditos (a partir de R$ 29,90)</span>
           </button>
         </div>
       </div>
@@ -465,7 +465,7 @@ export const ProfessionalDashboardView: React.FC<ProfessionalDashboardViewProps>
                           <span>
                             {oportunidadesSaldo > 0
                               ? 'Liberar WhatsApp do Cliente (1 Crédito)'
-                              : 'Liberar WhatsApp (Recarregar R$ 9,99 via PIX)'}
+                              : 'Sem créditos • Escolher Plano Mensal'}
                           </span>
                         </button>
                       )}
@@ -494,7 +494,7 @@ export const ProfessionalDashboardView: React.FC<ProfessionalDashboardViewProps>
               className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-2 cursor-pointer shadow-xs"
             >
               <QrCode className="w-4 h-4" />
-              <span>Nova Recarga (R$ 9,99)</span>
+              <span>Ver Planos de Créditos</span>
             </button>
           </div>
 

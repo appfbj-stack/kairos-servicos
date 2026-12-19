@@ -19,7 +19,8 @@ export const HowItWorksView: React.FC<{
   onGoToBizs: () => void;
   onOpenRegisterPro?: () => void;
   onOpenRegisterClient?: () => void;
-}> = ({ onOpenNewRequest, onGoToPros, onGoToBizs, onOpenRegisterPro, onOpenRegisterClient }) => {
+  onOpenRegisterBusiness?: () => void;
+}> = ({ onOpenNewRequest, onGoToPros, onGoToBizs, onOpenRegisterPro, onOpenRegisterClient, onOpenRegisterBusiness }) => {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-16">
       {/* Hero Intro */}
@@ -110,7 +111,7 @@ export const HowItWorksView: React.FC<{
           </div>
           <div>
             <h2 className="text-xl font-extrabold text-white">Para Profissionais Autônomos</h2>
-            <p className="text-xs text-teal-200">10 Oportunidades por apenas R$ 9,99 via PIX na tela com zero comissões</p>
+            <p className="text-xs text-teal-200">5 créditos grátis para começar + planos mensais a partir de R$ 29,90 com zero comissão</p>
           </div>
         </div>
 
@@ -119,9 +120,9 @@ export const HowItWorksView: React.FC<{
             <div className="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center font-bold">
               <Coins className="w-5 h-5" />
             </div>
-            <h3 className="font-bold text-slate-900 text-sm">1. R$ 9,99 = 10 Oportunidades</h3>
+            <h3 className="font-bold text-slate-900 text-sm">1. 5 Créditos Grátis + 3 Planos Mensais</h3>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Recarregue direto na sua tela via QR Code PIX (CPF). Você recebe 10 contatos de clientes liberados e fica com 100% do valor do serviço.
+              Comece grátis com 5 contatos de clientes. Quando acabar, escolha seu plano com liberação automática: <strong>Básico R$ 29,90</strong> (20 créditos), <strong>Profissional R$ 49,90</strong> (50 créditos) ou <strong>Premium R$ 79,90</strong> (80 créditos). 100% do valor do serviço fica com você.
             </p>
           </div>
 
@@ -173,7 +174,7 @@ export const HowItWorksView: React.FC<{
           </div>
           <div>
             <h2 className="text-xl font-extrabold text-slate-900">Para Empresas, Lojas & Comércios Locais</h2>
-            <p className="text-xs text-slate-500">Visibilidade geográfica e métricas em tempo real</p>
+            <p className="text-xs text-slate-500">Plano mensal de R$ 30,00 com banner na página principal, WhatsApp direto e mapa</p>
           </div>
         </div>
 
@@ -182,9 +183,9 @@ export const HowItWorksView: React.FC<{
             <div className="w-10 h-10 rounded-xl bg-amber-600 text-white flex items-center justify-center font-bold">
               <Store className="w-5 h-5" />
             </div>
-            <h3 className="font-bold text-slate-900 text-sm">1. Vitrine da Loja</h3>
+            <h3 className="font-bold text-slate-900 text-sm">1. Banner Descritivo + WhatsApp Direto</h3>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Divulgue fotos da sua loja física, produtos e serviços em destaque, horário de atendimento e telefone direto.
+              Por <strong>R$ 30,00/mês</strong>, sua loja aparece no carrossel e na vitrine da cidade com logotipo, descrição curta, telefone para ligar e botão direto para o WhatsApp da loja.
             </p>
           </div>
 
@@ -192,9 +193,9 @@ export const HowItWorksView: React.FC<{
             <div className="w-10 h-10 rounded-xl bg-sky-600 text-white flex items-center justify-center font-bold">
               <Navigation className="w-5 h-5" />
             </div>
-            <h3 className="font-bold text-slate-900 text-sm">2. Integração com Google Maps</h3>
+            <h3 className="font-bold text-slate-900 text-sm">2. Rota no Google Maps + Painel Próprio</h3>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Botão de 1 clique em "Como Chegar" traça a rota diretamente para o endereço da sua loja em Sorocaba.
+              Clientes traçam a rota até sua loja em 1 clique. E você tem seu próprio mini-painel para atualizar logo, telefone, endereço e descrição sempre que quiser.
             </p>
           </div>
 
@@ -202,19 +203,28 @@ export const HowItWorksView: React.FC<{
             <div className="w-10 h-10 rounded-xl bg-purple-600 text-white flex items-center justify-center font-bold">
               <CheckCircle2 className="w-5 h-5" />
             </div>
-            <h3 className="font-bold text-slate-900 text-sm">3. Relatório de Métricas</h3>
+            <h3 className="font-bold text-slate-900 text-sm">3. Ativação e Controle Automáticos</h3>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Saiba exatamente quantas visualizações sua loja recebeu e quantos clientes clicaram no seu WhatsApp e traçaram rotas.
+              Confirmou o pagamento mensal, seu anúncio fica no ar automaticamente. Se decidir não renovar, o anúncio é pausado automaticamente sem multas nem burocracia.
             </p>
           </div>
         </div>
 
-        <div className="mt-6 text-center">
+        <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
+          {onOpenRegisterBusiness && (
+            <button
+              onClick={onOpenRegisterBusiness}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-md transition cursor-pointer"
+            >
+              <span>Divulgar Minha Loja (R$ 30/mês)</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          )}
           <button
             onClick={onGoToBizs}
-            className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold shadow-md transition cursor-pointer"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold shadow-md transition cursor-pointer"
           >
-            <span>Explorar Empresas Locais</span>
+            <span>Explorar Lojas Locais</span>
             <ArrowRight className="w-4 h-4" />
           </button>
         </div>

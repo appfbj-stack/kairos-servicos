@@ -10,6 +10,7 @@ import {
   Navigation,
   Briefcase,
   UserPlus,
+  Store,
   ExternalLink
 } from 'lucide-react';
 import { City, ServiceCategory } from '../types.ts';
@@ -24,6 +25,7 @@ interface HeroSearchProps {
   onOpenNearMe?: () => void;
   onOpenRegisterPro?: () => void;
   onOpenRegisterClient?: () => void;
+  onOpenRegisterBusiness?: () => void;
   onOpenLandingPage?: (audience?: 'profissional' | 'cliente') => void;
 }
 
@@ -34,6 +36,7 @@ export const HeroSearch: React.FC<HeroSearchProps> = ({
   onOpenNearMe,
   onOpenRegisterPro,
   onOpenRegisterClient,
+  onOpenRegisterBusiness,
   onOpenLandingPage
 }) => {
   const [query, setQuery] = useState('');
@@ -76,25 +79,24 @@ export const HeroSearch: React.FC<HeroSearchProps> = ({
           Profissionais autônomos, empresas e serviços perto de você com contato direto via WhatsApp.
         </p>
 
-        {/* PROMINENT ABOVE-THE-FOLD REGISTRATION BLOCK (Professionals First + Clients) */}
-        {(onOpenRegisterPro || onOpenRegisterClient) && (
-          <div className="max-w-2xl mx-auto mb-7 bg-slate-950/45 border border-amber-400/35 rounded-2xl p-4 sm:p-5 backdrop-blur-xs shadow-xl">
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3">
+        {/* PROMINENT ABOVE-THE-FOLD REGISTRATION BLOCK (Professionals + Clients + Stores) */}
+        {(onOpenRegisterPro || onOpenRegisterClient || onOpenRegisterBusiness) && (
+          <div className="max-w-3xl mx-auto mb-7 bg-slate-950/45 border border-amber-400/35 rounded-2xl p-4 sm:p-5 backdrop-blur-xs shadow-xl">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {onOpenRegisterPro && (
                 <button
                   id="btn-hero-register-pro"
                   type="button"
                   onClick={onOpenRegisterPro}
-                  className="flex-1 flex items-center justify-center gap-3 px-6 py-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-sm sm:text-base transition shadow-lg shadow-amber-500/25 cursor-pointer group"
+                  className="flex items-center justify-center gap-2.5 px-4 py-3.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-sm transition shadow-lg shadow-amber-500/25 cursor-pointer group"
                 >
                   <Briefcase className="w-5 h-5 shrink-0 text-slate-950" />
                   <div className="text-left leading-tight">
-                    <div>Cadastrar como Profissional</div>
+                    <div>Sou Profissional</div>
                     <div className="text-[11px] font-bold text-slate-800">
-                      Cadastro Grátis · 5 créditos de teste (5 clientes)
+                      Grátis · 5 créditos iniciais
                     </div>
                   </div>
-                  <ArrowRight className="w-5 h-5 shrink-0 group-hover:translate-x-0.5 transition-transform" />
                 </button>
               )}
 
@@ -103,12 +105,31 @@ export const HeroSearch: React.FC<HeroSearchProps> = ({
                   id="btn-hero-register-client"
                   type="button"
                   onClick={onOpenRegisterClient}
-                  className="sm:w-auto flex items-center justify-center gap-2.5 px-5 py-4 rounded-xl bg-white/10 hover:bg-white/20 border border-white/25 text-white font-bold text-sm transition cursor-pointer"
+                  className="flex items-center justify-center gap-2.5 px-4 py-3.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/25 text-white font-bold text-sm transition cursor-pointer"
                 >
                   <UserPlus className="w-4 h-4 shrink-0 text-teal-200" />
                   <div className="text-left leading-tight">
                     <div>Sou Cliente</div>
-                    <div className="text-[11px] font-medium text-teal-100">Cadastro gratuito</div>
+                    <div className="text-[11px] font-medium text-teal-100">
+                      100% grátis · sem CPF
+                    </div>
+                  </div>
+                </button>
+              )}
+
+              {onOpenRegisterBusiness && (
+                <button
+                  id="btn-hero-register-business"
+                  type="button"
+                  onClick={onOpenRegisterBusiness}
+                  className="flex items-center justify-center gap-2.5 px-4 py-3.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-white font-bold text-sm transition cursor-pointer"
+                >
+                  <Store className="w-4 h-4 shrink-0 text-emerald-300" />
+                  <div className="text-left leading-tight">
+                    <div>Divulgar Loja</div>
+                    <div className="text-[11px] font-medium text-emerald-200">
+                      Plano R$ 30/mês · WhatsApp
+                    </div>
                   </div>
                 </button>
               )}

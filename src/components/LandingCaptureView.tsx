@@ -565,10 +565,10 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
               </div>
               <div>
                 <p className="text-2xl sm:text-3xl font-extrabold text-teal-700 tabular-nums">
-                  R$ 9,99
+                  5 Grátis
                 </p>
                 <p className="text-xs sm:text-sm text-slate-600 mt-1">
-                  Pacote com 10 contatos via PIX (0% comissão)
+                  Créditos iniciais + planos a partir de R$ 29,90 (0% comissão)
                 </p>
               </div>
               <div>
@@ -636,7 +636,7 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
             <div className="bg-slate-900 text-white rounded-2xl p-7 sm:p-8 flex flex-col justify-between space-y-6">
               <div className="space-y-3">
                 <h3 className="text-xl font-bold text-white tracking-wide">
-                  02. Modelo justo sem mensalidade
+                  02. Modelo justo sem comissão
                 </h3>
                 <p className="text-sm text-slate-300 leading-relaxed">
                   Você não paga porcentagem sobre o serviço fechado. Todo o valor combinado com o cliente fica 100% com você.
@@ -645,10 +645,10 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
 
               <div className="pt-6 border-t border-slate-800 space-y-2">
                 <p className="text-3xl font-extrabold text-amber-400 tabular-nums">
-                  R$ 0,99
+                  R$ 29,90
                 </p>
                 <p className="text-xs text-slate-300 leading-relaxed">
-                  Custo médio por contato liberado no pacote de R$ 9,99 com 10 oportunidades via PIX na tela.
+                  Plano Básico mensal com 20 créditos (ou 50 créditos por R$ 49,90 e 80 créditos por R$ 79,90) com liberação automática.
                 </p>
               </div>
             </div>
