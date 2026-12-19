@@ -12,11 +12,11 @@
 import { useState, useEffect, useCallback } from 'react';
 import {
   LayoutDashboard, Store, Banknote, Settings, ScrollText, RefreshCw, Check, X, Loader2,
-  AlertTriangle,
+  AlertTriangle, Users, Search,
 } from 'lucide-react';
 import * as api from '../services/api';
 
-type Tab = 'dashboard' | 'listings' | 'pix' | 'settings' | 'logs';
+type Tab = 'dashboard' | 'users' | 'listings' | 'pix' | 'settings' | 'logs';
 
 interface DashboardData {
   usersTotal: number;
@@ -170,6 +170,7 @@ export function AdminBackendPanel() {
       <div className="bg-white border-b border-slate-200 px-6">
         <div className="max-w-7xl mx-auto flex gap-1 overflow-x-auto">
           <TabButton active={tab==='dashboard'} onClick={()=>setTab('dashboard')} icon={LayoutDashboard} label="Dashboard" />
+          <TabButton active={tab==='users'} onClick={()=>setTab('users')} icon={Users} label="Usuários" />
           <TabButton active={tab==='listings'} onClick={()=>setTab('listings')} icon={Store} label="Anúncios" />
           <TabButton active={tab==='pix'} onClick={()=>setTab('pix')} icon={Banknote} label="PIX" />
           <TabButton active={tab==='settings'} onClick={()=>setTab('settings')} icon={Settings} label="Configurações" />
@@ -179,7 +180,8 @@ export function AdminBackendPanel() {
 
       {/* Content */}
       <div className="max-w-7xl mx-auto px-6 py-6">
-        {tab === 'dashboard' && <DashboardTab />}
+        {tab === 'dashboard' && <DashboardTab onNavigate={setTab} />}
+        {tab === 'users' && <UsersTab />}
         {tab === 'listings' && <ListingsTab />}
         {tab === 'pix' && <PixTab />}
         {tab === 'settings' && <SettingsTab />}
@@ -209,19 +211,27 @@ function TabButton({ active, onClick, icon: Icon, label }: { active: boolean; on
   );
 }
 
-function Card({ title, value, icon: Icon, color }: { title: string; value: string | number; icon: typeof LayoutDashboard; color: string }) {
+function Card({ title, value, icon: Icon, color, onClick }: { title: string; value: string | number; icon: typeof LayoutDashboard; color: string; onClick?: () => void }) {
+  const Tag = onClick ? 'button' : 'div';
   return (
-    <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+    <Tag
+      type={onClick ? 'button' : undefined}
+      onClick={onClick}
+      className={`w-full text-left bg-white rounded-xl border border-slate-200 p-5 shadow-sm transition ${
+        onClick ? 'hover:border-teal-400 hover:shadow-md cursor-pointer' : ''
+      }`}
+    >
       <div className="flex items-center justify-between">
         <div>
           <p className="text-sm text-slate-600">{title}</p>
           <p className="text-3xl font-bold text-slate-900 mt-1">{value}</p>
+          {onClick && <p className="text-[11px] text-teal-600 font-semibold mt-1">Ver lista →</p>}
         </div>
         <div className={`p-3 rounded-lg ${color}`}>
           <Icon className="w-5 h-5" />
         </div>
       </div>
-    </div>
+    </Tag>
   );
 }
 
@@ -266,7 +276,7 @@ function StatusBadge({ status }: { status: string }) {
 // Tab: Dashboard
 // ============================================================
 
-function DashboardTab() {
+function DashboardTab({ onNavigate }: { onNavigate: (tab: Tab) => void }) {
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -293,18 +303,162 @@ function DashboardTab() {
     <div>
       <div className="flex items-center justify-between mb-4">
         <h2 className="text-lg font-semibold text-slate-900">Visão Geral</h2>
-        <button onClick={load} className="text-sm text-teal-600 hover:text-teal-700 flex items-center gap-1">
+        <button onClick={load} className="text-sm text-teal-600 hover:text-teal-700 flex items-center gap-1 cursor-pointer">
           <RefreshCw className="w-4 h-4" /> Atualizar
         </button>
       </div>
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        <Card title="Usuários totais" value={data.usersTotal} icon={LayoutDashboard} color="bg-teal-100 text-teal-700" />
-        <Card title="Anúncios ativos" value={data.listingsAtivos} icon={Store} color="bg-emerald-100 text-emerald-700" />
-        <Card title="Pendentes aprovação" value={data.listingsPendentes} icon={AlertTriangle} color="bg-amber-100 text-amber-700" />
+        <Card title="Usuários totais" value={data.usersTotal} icon={Users} color="bg-teal-100 text-teal-700" onClick={() => onNavigate('users')} />
+        <Card title="Anúncios ativos" value={data.listingsAtivos} icon={Store} color="bg-emerald-100 text-emerald-700" onClick={() => onNavigate('listings')} />
+        <Card title="Pendentes aprovação" value={data.listingsPendentes} icon={AlertTriangle} color="bg-amber-100 text-amber-700" onClick={() => onNavigate('listings')} />
         <Card title="Pedidos abertos" value={data.requestsAbertos} icon={ScrollText} color="bg-blue-100 text-blue-700" />
         <Card title="Pedidos concluídos" value={data.requestsConcluidos} icon={Check} color="bg-emerald-100 text-emerald-700" />
-        <Card title="PIX aguardando" value={data.pixPendentes} icon={Banknote} color="bg-purple-100 text-purple-700" />
+        <Card title="PIX aguardando" value={data.pixPendentes} icon={Banknote} color="bg-purple-100 text-purple-700" onClick={() => onNavigate('pix')} />
       </div>
+    </div>
+  );
+}
+
+// ============================================================
+// Tab: Users (listar, filtrar, ativar/bloquear)
+// ============================================================
+
+function UsersTab() {
+  const [users, setUsers] = useState<api.AdminUserRow[]>([]);
+  const [roleFilter, setRoleFilter] = useState<string>('');
+  const [search, setSearch] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true); setError(null);
+    try {
+      const res = await api.AdminApi.users(roleFilter || undefined);
+      setUsers(res.users ?? []);
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setLoading(false);
+    }
+  }, [roleFilter]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const toggleStatus = async (u: api.AdminUserRow) => {
+    setBusyId(u.id);
+    try {
+      await api.AdminApi.setUserStatus(u.id, !u.ativo);
+      await load();
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const filtered = users.filter((u) => {
+    if (!search.trim()) return true;
+    const q = search.toLowerCase();
+    return (
+      u.nome.toLowerCase().includes(q) ||
+      u.email.toLowerCase().includes(q) ||
+      (u.telefone || '').toLowerCase().includes(q)
+    );
+  });
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-semibold text-slate-900">Usuários Cadastrados ({filtered.length})</h2>
+          <p className="text-xs text-slate-500">Clientes, profissionais, lojistas e administradores no banco de dados</p>
+        </div>
+        <button onClick={() => void load()} className="text-sm text-teal-600 hover:text-teal-700 flex items-center gap-1 cursor-pointer self-start">
+          <RefreshCw className="w-4 h-4" /> Atualizar
+        </button>
+      </div>
+
+      <div className="flex flex-col sm:flex-row gap-2">
+        <div className="relative flex-1">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Buscar por nome, e-mail ou telefone..."
+            className="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
+          />
+        </div>
+        <select
+          value={roleFilter}
+          onChange={(e) => setRoleFilter(e.target.value)}
+          className="px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
+        >
+          <option value="">Todos os perfis</option>
+          <option value="cliente">Clientes</option>
+          <option value="profissional">Profissionais</option>
+          <option value="empresa">Lojas / Empresas</option>
+          <option value="admin">Administradores</option>
+        </select>
+      </div>
+
+      {loading && <div className="flex justify-center py-12"><Loader2 className="w-8 h-8 animate-spin text-teal-600" /></div>}
+      {error && <ErrorBox msg={error} />}
+      {!loading && !error && filtered.length === 0 && <EmptyState msg="Nenhum usuário encontrado com esse filtro." />}
+
+      {!loading && !error && filtered.length > 0 && (
+        <div className="bg-white rounded-xl border border-slate-200 overflow-x-auto shadow-sm">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
+              <tr>
+                <th className="px-4 py-3">Nome / E-mail</th>
+                <th className="px-4 py-3">WhatsApp</th>
+                <th className="px-4 py-3">Perfil</th>
+                <th className="px-4 py-3">Status</th>
+                <th className="px-4 py-3 text-right">Ação</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {filtered.map((u) => (
+                <tr key={u.id} className="hover:bg-slate-50/70">
+                  <td className="px-4 py-3">
+                    <div className="font-semibold text-slate-900">{u.nome}</div>
+                    <div className="text-xs text-slate-500">{u.email}</div>
+                  </td>
+                  <td className="px-4 py-3 text-xs text-slate-700">{u.telefone || '—'}</td>
+                  <td className="px-4 py-3">
+                    <span className="inline-flex px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 capitalize">
+                      {u.role}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3">
+                    <StatusBadge status={u.ativo ? 'ativo' : 'bloqueado'} />
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    {u.role !== 'admin' ? (
+                      <button
+                        type="button"
+                        disabled={busyId === u.id}
+                        onClick={() => void toggleStatus(u)}
+                        className={`px-3 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                          u.ativo
+                            ? 'bg-red-50 text-red-700 hover:bg-red-100 border border-red-200'
+                            : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200'
+                        }`}
+                      >
+                        {busyId === u.id ? '...' : u.ativo ? 'Bloquear' : 'Ativar'}
+                      </button>
+                    ) : (
+                      <span className="text-xs text-slate-400">Super Admin</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }
@@ -315,17 +469,18 @@ function DashboardTab() {
 
 function ListingsTab() {
   const [listings, setListings] = useState<ListingRow[]>([]);
+  const [statusFilter, setStatusFilter] = useState<string>('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true); setError(null);
     try {
-      const res = await api.AdminApi.pendingListings();
+      const res = await api.AdminApi.listings(statusFilter || undefined);
       setListings(res.listings as unknown as ListingRow[]);
     } catch (e) { setError(String(e)); }
     finally { setLoading(false); }
-  }, []);
+  }, [statusFilter]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -339,26 +494,44 @@ function ListingsTab() {
     }
   };
 
-  if (loading) return <div className="flex justify-center py-12"><Loader2 className="w-8 h-8 animate-spin text-teal-600" /></div>;
-  if (error) return <ErrorBox msg={error} />;
-  if (listings.length === 0) return <EmptyState msg="Nenhum anúncio pendente de aprovação 🎉" />;
-
   return (
-    <div>
-      <div className="flex items-center justify-between mb-4">
-        <h2 className="text-lg font-semibold text-slate-900">Anúncios pendentes ({listings.length})</h2>
-        <button onClick={load} className="text-sm text-teal-600 hover:text-teal-700 flex items-center gap-1">
-          <RefreshCw className="w-4 h-4" /> Atualizar
-        </button>
+    <div className="space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-semibold text-slate-900">Anúncios ({listings.length})</h2>
+          <p className="text-xs text-slate-500">Profissionais e lojas cadastrados — aprove, ative ou bloqueie com 1 clique</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium"
+          >
+            <option value="">Todos os status</option>
+            <option value="ativo">Ativos</option>
+            <option value="pendente">Pendentes</option>
+            <option value="bloqueado">Bloqueados</option>
+          </select>
+          <button onClick={load} className="text-sm text-teal-600 hover:text-teal-700 flex items-center gap-1 cursor-pointer">
+            <RefreshCw className="w-4 h-4" /> Atualizar
+          </button>
+        </div>
       </div>
-      <div className="space-y-3">
-        {listings.map((l) => (
-          <div key={l.id} className="bg-white rounded-xl border border-slate-200 p-4 flex items-center gap-4">
-            <div className="flex-1">
-              <div className="flex items-center gap-2">
-                <p className="font-medium text-slate-900">{l.nome}</p>
-                <StatusBadge status={l.tipo} />
-              </div>
+
+      {loading && <div className="flex justify-center py-12"><Loader2 className="w-8 h-8 animate-spin text-teal-600" /></div>}
+      {error && <ErrorBox msg={error} />}
+      {!loading && !error && listings.length === 0 && <EmptyState msg="Nenhum anúncio encontrado neste filtro." />}
+
+      {!loading && !error && listings.length > 0 && (
+        <div className="space-y-3">
+          {listings.map((l) => (
+            <div key={l.id} className="bg-white rounded-xl border border-slate-200 p-4 flex flex-col sm:flex-row sm:items-center gap-4">
+              <div className="flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="font-medium text-slate-900">{l.nome}</p>
+                  <StatusBadge status={l.tipo} />
+                  <StatusBadge status={l.status} />
+                </div>
               <p className="text-sm text-slate-600 mt-1">📱 {l.whatsapp}</p>
               <p className="text-xs text-slate-400 mt-1">Cadastrado em {new Date(l.criadoEm).toLocaleString('pt-BR')}</p>
             </div>
@@ -381,7 +554,8 @@ function ListingsTab() {
             </div>
           </div>
         ))}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

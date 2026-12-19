@@ -173,8 +173,28 @@ export const PixApi = {
 };
 
 // ===== Admin =====
+export interface AdminUserRow {
+  id: string;
+  nome: string;
+  email: string;
+  telefone?: string | null;
+  role: 'cliente' | 'profissional' | 'empresa' | 'admin';
+  ativo: boolean;
+  criadoEm: string;
+}
+
 export const AdminApi = {
   dashboard: () => request<{ dashboard: Record<string, number> }>('GET', '/admin/dashboard'),
+  users: (role?: string) => {
+    const qs = role ? `?role=${encodeURIComponent(role)}` : '';
+    return request<{ users: AdminUserRow[] }>('GET', `/admin/users${qs}`);
+  },
+  setUserStatus: (id: string, ativo: boolean) =>
+    request<{ user: AdminUserRow }>('PATCH', `/admin/users/${id}/status`, { ativo }),
+  listings: (status?: string) => {
+    const qs = status ? `?status=${encodeURIComponent(status)}` : '';
+    return request<{ listings: import('../types.ts').Listing[] }>('GET', `/admin/listings${qs}`);
+  },
   pendingListings: () => request<{ listings: import('../types.ts').Listing[] }>('GET', '/admin/listings?status=pendente'),
   approveListing: (id: string, motivo?: string) =>
     request<{ listing: import('../types.ts').Listing }>('PATCH', `/admin/listings/${id}/status`, { status: 'ativo', motivo }),
