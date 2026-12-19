@@ -17,7 +17,7 @@
 
 services:
   minio:
-    image: quay.io/minio/minio:latest
+    image: minio/minio:RELEASE.2025-04-22T22-12-26Z
     container_name: kairos-servicos-minio
     restart: unless-stopped
     command: server /data --console-address ":9001"
@@ -42,7 +42,7 @@ services:
           memory: 384M
 
   minio-setup:
-    image: quay.io/minio/mc:latest
+    image: minio/mc:RELEASE.2025-04-16T18-13-26Z
     container_name: kairos-servicos-minio-setup
     depends_on:
       minio:
