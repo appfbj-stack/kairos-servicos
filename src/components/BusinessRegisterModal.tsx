@@ -17,6 +17,7 @@ import { Business, City, ServiceCategory } from '../types.ts';
 import { ListingsApi, PlansApi, type PlanCatalogItem } from '../services/api.ts';
 import { syncBusinessRegistrationToBackend } from '../services/backendSync.ts';
 import { StorageService } from '../services/storage.ts';
+import { LgpdConsentCheckbox } from './LgpdConsentCheckbox.tsx';
 
 interface BusinessRegisterModalProps {
   isOpen: boolean;
@@ -69,6 +70,7 @@ export const BusinessRegisterModal: React.FC<BusinessRegisterModalProps> = ({
   const [descricao, setDescricao] = useState('');
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string>('');
+  const [lgpdAccepted, setLgpdAccepted] = useState(false);
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [checkoutNotice, setCheckoutNotice] = useState<string | null>(null);
@@ -130,6 +132,10 @@ export const BusinessRegisterModal: React.FC<BusinessRegisterModalProps> = ({
     }
     if (!endereco.trim()) {
       setFormError('Informe o endereço completo da loja para o botão de rota no Google Maps.');
+      return;
+    }
+    if (!lgpdAccepted) {
+      setFormError('É necessário aceitar o termo LGPD para concluir o cadastro.');
       return;
     }
     setStep('checkout');
@@ -397,6 +403,12 @@ export const BusinessRegisterModal: React.FC<BusinessRegisterModalProps> = ({
                   className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm resize-none"
                 />
               </div>
+
+              <LgpdConsentCheckbox
+                id="lgpd-business-register"
+                checked={lgpdAccepted}
+                onChange={setLgpdAccepted}
+              />
 
               <button
                 type="submit"

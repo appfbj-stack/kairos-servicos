@@ -61,7 +61,10 @@ router.post(
     // txid único — só alfanum, máx 25
     const txid = `KS${Date.now().toString(36).toUpperCase()}${Math.random().toString(36).slice(2, 8).toUpperCase()}`.slice(0, 25);
 
-    const chave = String(map.pix_key ?? process.env.PIX_KEY ?? '02598018796');
+    const chave = String(map.pix_key ?? process.env.PIX_KEY ?? '').trim();
+    if (!chave) {
+      throw new HttpError(503, 'pix_unavailable', 'Use o checkout automático da Cakto para pagamento.');
+    }
     const tipoChave = String(map.pix_key_type ?? 'cpf') as 'cpf' | 'cnpj' | 'email' | 'phone' | 'random';
 
     const payload = generatePixCode({

@@ -57,7 +57,7 @@ app.use(cookieParser());
 app.use(pinoHttp({ logger }));
 app.use(attachUser);
 
-// ===== Rate limiter global =====
+// ===== Rate limiter global + brute-force em auth =====
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 min
   max: 300,
@@ -65,7 +65,16 @@ const limiter = rateLimit({
   legacyHeaders: false,
   message: { error: 'rate_limited', message: 'Muitas requisições, tente em alguns minutos' },
 });
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 min
+  max: 15,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'auth_rate_limited', message: 'Muitas tentativas de acesso. Aguarde 15 minutos.' },
+});
 app.use('/api', limiter);
+app.use('/api/auth/login', authLimiter);
+app.use('/api/auth/register', authLimiter);
 
 // ===== Health check =====
 app.get('/health', async (_req: Request, res: Response) => {

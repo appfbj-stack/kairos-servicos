@@ -56,7 +56,7 @@ test('createListingSchema e searchListingsSchema validam campos corretamente', (
 
 test('generatePixCode gera BR Code válido reconhecido por validatePixCode', () => {
   const code = generatePixCode({
-    chave: '02598018796',
+    chave: '00000000000',
     tipoChave: 'cpf',
     valor: 49.9,
     txid: 'KSTEST12345',

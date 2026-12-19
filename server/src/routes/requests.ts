@@ -12,7 +12,7 @@
 import { Router, type Request, type Response } from 'express';
 import { eq, and, desc, ne, sql, or, ilike } from 'drizzle-orm';
 import { db } from '../db/client.ts';
-import { serviceRequests, users, listings } from '../db/schema.ts';
+import { serviceRequests, serviceProposals, listings } from '../db/schema.ts';
 import { asyncHandler, HttpError } from '../middleware/error.ts';
 import { requireAuth } from '../middleware/auth.ts';
 import { createRequestSchema, updateRequestStatusSchema } from '../lib/validators.ts';
@@ -70,7 +70,19 @@ router.get(
     if (!me) throw new HttpError(404, 'no_listing', 'Você precisa ter um anúncio ativo');
 
     const rows = await db
-      .select()
+      .select({
+        id: serviceRequests.id,
+        clienteNome: serviceRequests.clienteNome,
+        categoryId: serviceRequests.categoryId,
+        servico: serviceRequests.servico,
+        descricao: serviceRequests.descricao,
+        cityId: serviceRequests.cityId,
+        neighborhoodId: serviceRequests.neighborhoodId,
+        dataDesejada: serviceRequests.dataDesejada,
+        urgencia: serviceRequests.urgencia,
+        status: serviceRequests.status,
+        criadoEm: serviceRequests.criadoEm,
+      })
       .from(serviceRequests)
       .where(and(
         eq(serviceRequests.cityId, me.cityId),
@@ -81,27 +93,43 @@ router.get(
       .orderBy(desc(serviceRequests.criadoEm))
       .limit(50);
 
+    // LGPD / privacidade: WhatsApp do cliente só é revelado após captar o pedido (gastar 1 crédito)
     return res.json({ requests: rows });
   }),
 );
 
-/** GET /requests/:id */
+/** GET /requests/:id (requer login; WhatsApp só para dono, admin ou profissional que já captou) */
 router.get(
   '/:id',
+  requireAuth,
   asyncHandler(async (req: Request, res: Response) => {
     const [row] = await db.select().from(serviceRequests).where(eq(serviceRequests.id, req.params.id!)).limit(1);
     if (!row) throw new HttpError(404, 'not_found', 'Pedido não encontrado');
 
-    // Privacidade: cliente vê o próprio, profissional escolhido vê, admin vê tudo
-    const isOwner = req.user?.id === row.clienteId;
-    const isAdmin = req.user?.role === 'admin';
+    const isOwner = req.user!.id === row.clienteId;
+    const isAdmin = req.user!.role === 'admin';
 
-    if (!isOwner && !isAdmin && row.status !== 'aberto') {
-      // Pedidos só aparecem pra quem tá envolvido (ou se tá aberto pra captação)
+    let hasUnlocked = false;
+    if (!isOwner && !isAdmin) {
+      const [me] = await db.select({ id: listings.id }).from(listings).where(eq(listings.userId, req.user!.id)).limit(1);
+      if (me) {
+        const [prop] = await db
+          .select({ id: serviceProposals.id })
+          .from(serviceProposals)
+          .where(and(eq(serviceProposals.requestId, row.id), eq(serviceProposals.listingId, me.id)))
+          .limit(1);
+        hasUnlocked = Boolean(prop);
+      }
+    }
+
+    if (!isOwner && !isAdmin && !hasUnlocked && row.status !== 'aberto') {
       throw new HttpError(403, 'forbidden');
     }
 
-    return res.json({ request: row });
+    const canSeeContact = isOwner || isAdmin || hasUnlocked;
+    return res.json({
+      request: canSeeContact ? row : { ...row, clienteWhatsapp: null },
+    });
   }),
 );
 

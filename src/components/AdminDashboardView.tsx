@@ -96,7 +96,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   };
 
   const handleLiberar10Creditos = (proId: string) => {
-    StorageService.addProfessionalCredits(proId, 10, 9.99, '02598018796');
+    StorageService.addProfessionalCredits(proId, 20, 29.9, 'cakto-checkout');
     onRefresh();
   };
 

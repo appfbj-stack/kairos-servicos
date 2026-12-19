@@ -65,7 +65,7 @@ const DEFAULT_SETTINGS: Array<{ key: string; value: unknown; descricao: string }
   { key: 'credit_pack_qty', value: 10, descricao: 'Quantidade de créditos por pacote pago' },
   { key: 'credit_pack_price', value: 49.90, descricao: 'Preço do pacote de créditos em R$' },
   { key: 'credit_pack_validity_days', value: 90, descricao: 'Validade dos créditos comprados (dias)' },
-  { key: 'pix_key', value: process.env.PIX_KEY ?? '02598018796', descricao: 'Chave PIX padrão' },
+  { key: 'pix_key', value: process.env.PIX_KEY ?? '', descricao: 'Chave PIX (opcional — cobrança principal via Cakto)' },
   { key: 'pix_key_type', value: process.env.PIX_KEY_TYPE ?? 'cpf', descricao: 'Tipo da chave PIX' },
   { key: 'promo_text', value: '', descricao: 'Texto do banner de promoção' },
   { key: 'promo_active', value: false, descricao: 'Liga/desliga banner de promoção' },

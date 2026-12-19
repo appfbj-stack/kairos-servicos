@@ -76,8 +76,8 @@ services:
       JWT_SECRET: ${KAIROS_SERVICOS_JWT_SECRET}
       CORS_ORIGIN: https://${KAIROS_SERVICOS_DOMAIN:-servicos.kairostecnologia.cloud}
       LOG_LEVEL: info
-      PIX_KEY: ${PIX_KEY:-02598018796}
-      PIX_KEY_TYPE: ${PIX_KEY_TYPE:-cpf}
+      PIX_KEY: ${PIX_KEY:-}
+      PIX_KEY_TYPE: ${PIX_KEY_TYPE:-random}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@kairostecnologia.cloud}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD}
       # Cakto Billing (assinaturas mensais automáticas)

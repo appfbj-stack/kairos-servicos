@@ -114,6 +114,15 @@ router.get(
     const [row] = await db.select().from(listings).where(eq(listings.id, req.params.id!)).limit(1);
     if (!row) throw new HttpError(404, 'not_found', 'Anúncio não encontrado');
 
+    const isOwnerOrAdmin = req.user?.id === row.userId || req.user?.role === 'admin';
+    const isExpiredBusiness =
+      row.tipo === 'empresa' &&
+      (!row.anuncioAtivo || (row.anuncioExpiraEm !== null && new Date(row.anuncioExpiraEm).getTime() <= Date.now()));
+
+    if (!isOwnerOrAdmin && (row.status !== 'ativo' || isExpiredBusiness)) {
+      throw new HttpError(404, 'not_found', 'Anúncio não encontrado');
+    }
+
     // Incrementa visualização (fire-and-forget)
     db.update(listings)
       .set({ visualizacoes: sql`${listings.visualizacoes} + 1` })

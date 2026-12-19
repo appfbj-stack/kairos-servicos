@@ -15,6 +15,7 @@ import {
 import { City, User as UserType } from '../types.ts';
 import { StorageService } from '../services/storage.ts';
 import { syncClientRegistrationToBackend } from '../services/backendSync.ts';
+import { LgpdConsentCheckbox } from './LgpdConsentCheckbox.tsx';
 
 interface ClientRegisterModalProps {
   isOpen: boolean;
@@ -48,6 +49,7 @@ export const ClientRegisterModal: React.FC<ClientRegisterModalProps> = ({
   const [isCustomBairro, setIsCustomBairro] = useState(false);
   const [selectedAvatar, setSelectedAvatar] = useState(PRESET_AVATARS[0]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [lgpdAccepted, setLgpdAccepted] = useState(false);
   const [createdUser, setCreatedUser] = useState<UserType | null>(null);
   const [errorMessage, setErrorMessage] = useState('');
 
@@ -394,6 +396,13 @@ export const ClientRegisterModal: React.FC<ClientRegisterModalProps> = ({
                 </button>
               )}
             </div>
+
+            <LgpdConsentCheckbox
+              id="lgpd-client-register"
+              checked={lgpdAccepted}
+              onChange={setLgpdAccepted}
+              compact
+            />
 
             {/* Action Buttons */}
             <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">

@@ -50,5 +50,6 @@ export function errorHandler(
   }
 
   logger.error({ err, path: req.path }, 'erro não tratado');
-  return res.status(500).json({ error: 'internal_error', message: err.message });
+  const safeMessage = process.env.NODE_ENV === 'production' ? 'Erro interno do servidor' : err.message;
+  return res.status(500).json({ error: 'internal_error', message: safeMessage });
 }

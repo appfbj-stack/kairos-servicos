@@ -9,11 +9,11 @@ export interface PixConfig {
 }
 
 export const DEFAULT_PIX_CONFIG: PixConfig = {
-  chavePix: '02598018796', // CPF do proprietário
-  nomeRecebedor: 'FERNANDO BORGES',
+  chavePix: '',
+  nomeRecebedor: 'KAIROS SERVICOS',
   cidade: 'SOROCABA',
-  valor: 9.99,
-  txid: 'SOROCABA10'
+  valor: 29.9,
+  txid: 'KAIROS'
 };
 
 function formatField(id: string, value: string): string {

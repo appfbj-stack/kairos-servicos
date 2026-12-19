@@ -19,6 +19,7 @@ import {
   syncClientRegistrationToBackend,
   syncProfessionalRegistrationToBackend,
 } from '../services/backendSync.ts';
+import { LgpdConsentCheckbox } from './LgpdConsentCheckbox.tsx';
 
 import heroProImg from '../assets/images/lp_hero_pro_1797670427077.jpg';
 import heroClientImg from '../assets/images/lp_hero_client_1797670427125.jpg';
@@ -79,6 +80,8 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
   const [proDescricao, setProDescricao] = useState('');
   const [proErrors, setProErrors] = useState<Record<string, string>>({});
   const [proSubmitting, setProSubmitting] = useState(false);
+  const [proLgpdAccepted, setProLgpdAccepted] = useState(false);
+  const [cliLgpdAccepted, setCliLgpdAccepted] = useState(false);
   const [registeredPro, setRegisteredPro] = useState<{ professional: Professional; user: User } | null>(null);
 
   // Client form state
@@ -1127,6 +1130,13 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
                           </div>
                         </div>
 
+                        <LgpdConsentCheckbox
+                          id="lgpd-lp-pro"
+                          checked={proLgpdAccepted}
+                          onChange={setProLgpdAccepted}
+                          compact
+                        />
+
                         <button
                           id="btn-lp-submit-pro"
                           type="submit"
@@ -1307,6 +1317,13 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
                             ))}
                           </select>
                         </div>
+
+                        <LgpdConsentCheckbox
+                          id="lgpd-lp-client"
+                          checked={cliLgpdAccepted}
+                          onChange={setCliLgpdAccepted}
+                          compact
+                        />
 
                         <button
                           id="btn-lp-submit-client"

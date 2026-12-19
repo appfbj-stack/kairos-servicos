@@ -19,6 +19,7 @@ import {
 import { City, ServiceCategory, Professional, User } from '../types.ts';
 import { StorageService } from '../services/storage.ts';
 import { syncProfessionalRegistrationToBackend } from '../services/backendSync.ts';
+import { LgpdConsentCheckbox } from './LgpdConsentCheckbox.tsx';
 
 interface ProfessionalRegisterModalProps {
   isOpen: boolean;
@@ -192,6 +193,7 @@ export const ProfessionalRegisterModal: React.FC<ProfessionalRegisterModalProps>
   // Status
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [lgpdAccepted, setLgpdAccepted] = useState(false);
   const [registeredResult, setRegisteredResult] = useState<{
     professional: Professional;
     user: User;
@@ -879,6 +881,13 @@ export const ProfessionalRegisterModal: React.FC<ProfessionalRegisterModalProps>
                 </button>
               )}
             </div>
+
+            <LgpdConsentCheckbox
+              id="lgpd-pro-register"
+              checked={lgpdAccepted}
+              onChange={setLgpdAccepted}
+              compact
+            />
 
             {/* Ações de Rodapé */}
             <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">

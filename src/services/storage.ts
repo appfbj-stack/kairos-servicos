@@ -305,7 +305,7 @@ export const StorageService = {
     proId: string,
     oportunidades: number = 10,
     valor: number = 9.99,
-    chavePix: string = '02598018796'
+    chavePix: string = 'cakto-checkout'
   ): Professional {
     const pros = this.getProfessionals();
     let updatedPro: Professional | undefined;
@@ -400,7 +400,7 @@ export const StorageService = {
         profissionalNome: 'Carlos Eduardo Oliveira',
         valor: 9.99,
         oportunidadesLiberadas: 10,
-        chavePix: '02598018796',
+        chavePix: 'cakto-checkout',
         status: 'concluido',
         dataHora: new Date(Date.now() - 3600000).toISOString()
       }

@@ -21,8 +21,6 @@ const PUBLIC_KEYS = new Set([
   'monetization_enabled',
   'promo_text',
   'promo_active',
-  'pix_key',
-  'pix_key_type',
 ]);
 
 /** GET /settings/public — chaves públicas (sem auth) */

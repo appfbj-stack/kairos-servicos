@@ -506,14 +506,14 @@ export const ProfessionalDashboardView: React.FC<ProfessionalDashboardViewProps>
               <span className="text-[11px] text-slate-500">1 crédito = 1 cliente liberado</span>
             </div>
             <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200">
-              <span className="text-[11px] font-bold text-slate-500 uppercase">Preço do Pacote</span>
-              <p className="text-2xl font-black text-slate-900 mt-1">R$ 9,99</p>
-              <span className="text-[11px] text-emerald-600 font-semibold">10 oportunidades liberadas</span>
+              <span className="text-[11px] font-bold text-slate-500 uppercase">Planos Mensais</span>
+              <p className="text-xl font-black text-slate-900 mt-1">A partir de R$ 29,90</p>
+              <span className="text-[11px] text-emerald-600 font-semibold">20, 50 ou 80 créditos/mês</span>
             </div>
             <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200">
-              <span className="text-[11px] font-bold text-slate-500 uppercase">Chave PIX Oficial</span>
-              <p className="text-sm font-mono font-bold text-slate-900 mt-1">02598018796</p>
-              <span className="text-[11px] text-slate-500">Fernando Borges (CPF)</span>
+              <span className="text-[11px] font-bold text-slate-500 uppercase">Pagamento Automático</span>
+              <p className="text-sm font-bold text-slate-900 mt-1">Cakto · PIX ou Cartão</p>
+              <span className="text-[11px] text-slate-500">Liberação automática na hora</span>
             </div>
           </div>
 
