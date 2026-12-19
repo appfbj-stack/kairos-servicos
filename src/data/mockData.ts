@@ -115,12 +115,12 @@ export const INITIAL_CATEGORIES: ServiceCategory[] = [
   },
   {
     id: 'cat-climatizacao',
-    nome: 'Ar-Condicionado & Clima',
-    slug: 'ar-condicionado',
+    nome: 'Técnico de Refrigeração',
+    slug: 'tecnico-de-refrigeracao',
     icone: 'Wind',
-    descricao: 'Instalação, higienização completa, recarga de gás e conserto de ar-condicionado.',
+    descricao: 'Instalação e manutenção de ar-condicionado, conserto de geladeiras, freezers e recarga de gás.',
     popular: true,
-    servicosPadrao: ['Instalação de Split', 'Higienização e Limpeza Química', 'Carga de Gás R410/R32', 'Manutenção Preventiva', 'Conserto de Placa Eletrônica']
+    servicosPadrao: ['Instalação de Ar-Condicionado Split', 'Limpeza e Higienização de Ar-Condicionado', 'Recarga de Gás Refrigerante', 'Conserto de Geladeira e Freezer', 'Manutenção de Refrigeração Comercial']
   },
   {
     id: 'cat-reforma',

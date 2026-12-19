@@ -87,6 +87,18 @@ const CATEGORIAS_PADRAO = [
       'Serviços de Banco e Cartório',
     ],
   },
+  {
+    nome: 'Técnico de Refrigeração',
+    icone: 'Wind',
+    descricao: 'Instalação e manutenção de ar-condicionado, conserto de geladeiras, freezers, balcões refrigerados e recarga de gás.',
+    servicosPadrao: [
+      'Instalação de Ar-Condicionado Split',
+      'Limpeza e Higienização de Ar-Condicionado',
+      'Recarga de Gás Refrigerante',
+      'Conserto de Geladeira e Freezer',
+      'Manutenção de Refrigeração Comercial',
+    ],
+  },
   { nome: 'Pet Shop', icone: 'PawPrint', descricao: 'Banho, tosa, rações e acessórios para pets.' },
   { nome: 'Loja de Celular e Assistência', icone: 'Smartphone', descricao: 'Venda de celulares, capinhas, películas e conserto.' },
   { nome: 'Restaurante e Lanchonete', icone: 'UtensilsCrossed', descricao: 'Refeições, lanches, delivery e marmitex.' },
@@ -195,7 +207,7 @@ async function main() {
         slug,
         icone: cat.icone,
         descricao: cat.descricao,
-        popular: ['Eletricista', 'Encanador', 'Diarista', 'Pedreiro', 'Pintor', 'Motorista Particular (Cat. A, B e D)', 'Motoboy e Entregas'].includes(cat.nome),
+        popular: ['Eletricista', 'Encanador', 'Diarista', 'Pedreiro', 'Pintor', 'Motorista Particular (Cat. A, B e D)', 'Motoboy e Entregas', 'Técnico de Refrigeração'].includes(cat.nome),
         servicosPadrao: ('servicosPadrao' in cat && Array.isArray(cat.servicosPadrao)) ? cat.servicosPadrao : [],
       });
     }
