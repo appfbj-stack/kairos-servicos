@@ -468,6 +468,23 @@ export const StorageService = {
     return this.getBusinesses().find(b => b.id === id);
   },
 
+  updateBusinessProfile(
+    id: string,
+    patch: Partial<Pick<Business, 'nome' | 'logoUrl' | 'fotos' | 'whatsapp' | 'telefone' | 'endereco' | 'descricao'>>,
+  ): Business | null {
+    const businesses = this.getBusinesses();
+    let updated: Business | null = null;
+    const next = businesses.map((b) => {
+      if (b.id !== id) return b;
+      updated = { ...b, ...patch };
+      return updated;
+    });
+    if (updated) {
+      save(STORAGE_KEYS.BUSINESSES, next);
+    }
+    return updated;
+  },
+
   registerBusiness(data: {
     nome: string;
     categoriaId: string;
