@@ -12,10 +12,11 @@ import {
   Menu,
   X,
   PlusCircle,
-  RotateCcw,
   Sparkles,
   Gift,
-  Hourglass
+  Hourglass,
+  LogIn,
+  LogOut
 } from 'lucide-react';
 import { User as UserType, City, UserRole } from '../types.ts';
 import { StorageService } from '../services/storage.ts';
@@ -25,7 +26,7 @@ interface NavbarProps {
   currentTab: string;
   setCurrentTab: (tab: string) => void;
   activeUser: UserType;
-  setActiveUser: (user: UserType) => void;
+  isAuthenticated: boolean;
   selectedCity: City;
   setSelectedCity: (city: City) => void;
   cities: City[];
@@ -33,7 +34,8 @@ interface NavbarProps {
   openOrdersCount: number;
   onOpenNewRequest: () => void;
   onOpenAIHelper: () => void;
-  onResetData: () => void;
+  onOpenLogin: () => void;
+  onLogout: () => void;
   onOpenRegisterPro: () => void;
   onOpenRegisterClient: () => void;
   onOpenRegisterBusiness?: () => void;
@@ -44,7 +46,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   currentTab,
   setCurrentTab,
   activeUser,
-  setActiveUser,
+  isAuthenticated,
   selectedCity,
   setSelectedCity,
   cities,
@@ -52,75 +54,25 @@ export const Navbar: React.FC<NavbarProps> = ({
   openOrdersCount,
   onOpenNewRequest,
   onOpenAIHelper,
-  onResetData,
+  onOpenLogin,
+  onLogout,
   onOpenRegisterPro,
   onOpenRegisterClient,
   onOpenRegisterBusiness,
   onOpenLandingPage
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [roleDropdownOpen, setRoleDropdownOpen] = useState(false);
   const [cityDropdownOpen, setCityDropdownOpen] = useState(false);
 
-  const handleRoleChange = (role: UserRole) => {
-    let newUser: UserType;
-    if (role === 'cliente') {
-      newUser = StorageService.getAllClients()[0];
-    } else if (role === 'profissional') {
-      const pros = StorageService.getProfessionals();
-      const firstPro = pros[0];
-      if (!firstPro) return;
-      newUser = {
-        id: firstPro.usuarioId,
-        nome: firstPro.nome,
-        email: 'carlos.eletrica@kairosservicos.com.br',
-        telefone: firstPro.telefone,
-        role: 'profissional',
-        cidadeId: firstPro.cidadeId,
-        bairro: firstPro.bairroBase || 'Campolim',
-        avatarUrl: firstPro.fotoUrl,
-        criadoEm: firstPro.criadoEm
-      };
-    } else if (role === 'empresa') {
-      const bizs = StorageService.getBusinesses();
-      const firstBiz = bizs[0];
-      if (!firstBiz) return;
-      newUser = {
-        id: firstBiz.usuarioId,
-        nome: firstBiz.nome,
-        email: 'contato@kairosservicos.com.br',
-        telefone: firstBiz.telefone,
-        role: 'empresa',
-        cidadeId: firstBiz.cidadeId,
-        bairro: firstBiz.bairro,
-        avatarUrl: firstBiz.logoUrl,
-        criadoEm: firstBiz.criadoEm
-      };
-    } else {
-      newUser = {
-        id: 'usr-admin-1',
-        nome: 'Administrador Kairos Serviços',
-        email: 'admin@kairosservicos.com.br',
-        telefone: '(15) 3000-0000',
-        role: 'admin',
-        cidadeId: 'cid-sorocaba',
-        bairro: 'Centro',
-        criadoEm: '2026-01-01T00:00:00Z'
-      };
-    }
-
-    StorageService.setActiveUser(newUser);
-    setActiveUser(newUser);
-    setRoleDropdownOpen(false);
-
-    if (role === 'admin') {
+  const handleOpenMyPanel = () => {
+    if (activeUser.role === 'admin') {
       setCurrentTab('admin');
-    } else if (role === 'profissional') {
+    } else if (activeUser.role === 'profissional') {
       setCurrentTab('painel_profissional');
-    } else if (role === 'empresa') {
+    } else if (activeUser.role === 'empresa') {
       setCurrentTab('painel_empresa');
     } else {
-      setCurrentTab('home');
+      setCurrentTab('pedidos');
     }
   };
 
@@ -214,86 +166,39 @@ export const Navbar: React.FC<NavbarProps> = ({
           </button>
         </div>
 
-        {/* Role Quick Switcher */}
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-1.5">
-            <span className="text-slate-400 hidden sm:inline">Perfil ativo para teste:</span>
-            <div className="relative">
+        {/* Account Login / Session Bar (No demo role switcher or public Admin button) */}
+        <div className="flex items-center gap-2">
+          {isAuthenticated ? (
+            <>
               <button
-                id="btn-role-switcher"
-                onClick={() => setRoleDropdownOpen(!roleDropdownOpen)}
-                className={`flex items-center gap-1.5 px-2 py-0.5 rounded-md text-xs font-semibold border ${getRoleBadgeColor(activeUser.role)} cursor-pointer`}
+                type="button"
+                onClick={handleOpenMyPanel}
+                className={`flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-xs font-semibold border ${getRoleBadgeColor(activeUser.role)} cursor-pointer`}
               >
                 <span>{getRoleLabel(activeUser.role)}: <strong>{activeUser.nome.split(' ')[0]}</strong></span>
-                <ChevronDown className="w-3 h-3" />
               </button>
-
-              {roleDropdownOpen && (
-                <div className="absolute right-0 mt-1 w-56 rounded-lg bg-white border border-slate-200 shadow-2xl py-1.5 z-50 text-slate-800">
-                  <div className="px-3 py-1 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-                    Alternar Papel do Usuário
-                  </div>
-                  <button
-                    onClick={() => handleRoleChange('cliente')}
-                    className={`w-full text-left px-3 py-2 text-xs flex items-center gap-2 hover:bg-slate-50 transition cursor-pointer ${
-                      activeUser.role === 'cliente' ? 'bg-teal-50 text-teal-800 font-bold' : ''
-                    }`}
-                  >
-                    <User className="w-3.5 h-3.5 text-teal-600" />
-                    <div>
-                      <div>Cliente (Mariana Silva)</div>
-                      <div className="text-[10px] text-slate-500">Busca, pedidos, WhatsApp, avaliações</div>
-                    </div>
-                  </button>
-                  <button
-                    onClick={() => handleRoleChange('profissional')}
-                    className={`w-full text-left px-3 py-2 text-xs flex items-center gap-2 hover:bg-slate-50 transition cursor-pointer ${
-                      activeUser.role === 'profissional' ? 'bg-blue-50 text-blue-800 font-bold' : ''
-                    }`}
-                  >
-                    <Briefcase className="w-3.5 h-3.5 text-blue-600" />
-                    <div>
-                      <div>Profissional (Carlos Eletricista)</div>
-                      <div className="text-[10px] text-slate-500">Disponível agora, orçamentos, créditos PIX</div>
-                    </div>
-                  </button>
-                  <button
-                    onClick={() => handleRoleChange('empresa')}
-                    className={`w-full text-left px-3 py-2 text-xs flex items-center gap-2 hover:bg-slate-50 transition cursor-pointer ${
-                      activeUser.role === 'empresa' ? 'bg-amber-50 text-amber-800 font-bold' : ''
-                    }`}
-                  >
-                    <Store className="w-3.5 h-3.5 text-amber-600" />
-                    <div>
-                      <div>Empresa (Pet Mania)</div>
-                      <div className="text-[10px] text-slate-500">Loja patrocinada, métricas, mapa</div>
-                    </div>
-                  </button>
-                  <button
-                    onClick={() => handleRoleChange('admin')}
-                    className={`w-full text-left px-3 py-2 text-xs flex items-center gap-2 hover:bg-slate-50 transition cursor-pointer ${
-                      activeUser.role === 'admin' ? 'bg-purple-50 text-purple-800 font-bold' : ''
-                    }`}
-                  >
-                    <ShieldCheck className="w-3.5 h-3.5 text-purple-600" />
-                    <div>
-                      <div>Administrador</div>
-                      <div className="text-[10px] text-slate-500">Dashboard, aprovações, planos, cidades</div>
-                    </div>
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-
-          <button
-            onClick={onResetData}
-            title="Restaurar dados iniciais de teste"
-            className="flex items-center gap-1 text-slate-400 hover:text-rose-400 transition cursor-pointer"
-          >
-            <RotateCcw className="w-3 h-3" />
-            <span className="hidden md:inline">Resetar Dados</span>
-          </button>
+              <button
+                type="button"
+                id="btn-nav-logout"
+                onClick={onLogout}
+                title="Sair da conta"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-slate-300 hover:text-white hover:bg-slate-800 transition cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Sair</span>
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              id="btn-nav-login"
+              onClick={onOpenLogin}
+              className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-white/10 hover:bg-white/20 text-white font-semibold transition cursor-pointer border border-white/20"
+            >
+              <LogIn className="w-3.5 h-3.5 text-amber-300" />
+              <span>Entrar</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -380,8 +285,8 @@ export const Navbar: React.FC<NavbarProps> = ({
               </button>
             )}
 
-            {/* Role specific links */}
-            {activeUser.role === 'profissional' && (
+            {/* Role specific links (only when logged in) */}
+            {isAuthenticated && activeUser.role === 'profissional' && (
               <button
                 id="nav-link-pro-dashboard"
                 onClick={() => setCurrentTab('painel_profissional')}
@@ -395,7 +300,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               </button>
             )}
 
-            {activeUser.role === 'empresa' && (
+            {isAuthenticated && activeUser.role === 'empresa' && (
               <button
                 id="nav-link-biz-dashboard"
                 onClick={() => setCurrentTab('painel_empresa')}
@@ -405,11 +310,11 @@ export const Navbar: React.FC<NavbarProps> = ({
                     : 'text-amber-700 bg-amber-50 hover:bg-amber-100'
                 }`}
               >
-                Painel da Empresa
+                Painel da Loja
               </button>
             )}
 
-            {activeUser.role === 'admin' && (
+            {isAuthenticated && activeUser.role === 'admin' && (
               <button
                 id="nav-link-admin"
                 onClick={() => setCurrentTab('admin')}
@@ -611,7 +516,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             <span className="bg-rose-600 text-white text-xs px-2 py-0.5 rounded-full">{favoritesCount}</span>
           </button>
 
-          {activeUser.role === 'profissional' && (
+          {isAuthenticated && activeUser.role === 'profissional' && (
             <button
               onClick={() => { setCurrentTab('painel_profissional'); setMobileMenuOpen(false); }}
               className="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold text-blue-700 bg-blue-50"
@@ -620,16 +525,16 @@ export const Navbar: React.FC<NavbarProps> = ({
             </button>
           )}
 
-          {activeUser.role === 'empresa' && (
+          {isAuthenticated && activeUser.role === 'empresa' && (
             <button
               onClick={() => { setCurrentTab('painel_empresa'); setMobileMenuOpen(false); }}
               className="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold text-amber-700 bg-amber-50"
             >
-              Painel da Empresa
+              Painel da Loja
             </button>
           )}
 
-          {activeUser.role === 'admin' && (
+          {isAuthenticated && activeUser.role === 'admin' && (
             <button
               onClick={() => { setCurrentTab('admin'); setMobileMenuOpen(false); }}
               className="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold text-purple-700 bg-purple-50"
@@ -639,6 +544,24 @@ export const Navbar: React.FC<NavbarProps> = ({
           )}
 
           <div className="pt-2 border-t border-slate-100 flex flex-col gap-2">
+            {isAuthenticated ? (
+              <button
+                onClick={() => { onLogout(); setMobileMenuOpen(false); }}
+                className="w-full py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-slate-700 text-sm font-bold text-center flex items-center justify-center gap-2"
+              >
+                <LogOut className="w-4 h-4" />
+                <span>Sair da Conta ({activeUser.nome.split(' ')[0]})</span>
+              </button>
+            ) : (
+              <button
+                onClick={() => { onOpenLogin(); setMobileMenuOpen(false); }}
+                className="w-full py-2.5 rounded-xl bg-slate-900 text-white text-sm font-bold text-center shadow-xs flex items-center justify-center gap-2"
+              >
+                <LogIn className="w-4 h-4 text-amber-300" />
+                <span>Entrar na Minha Conta</span>
+              </button>
+            )}
+
             <PWAInstallButton />
 
             {onOpenRegisterBusiness && (
@@ -647,7 +570,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 className="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-600 to-amber-500 text-white text-sm font-bold text-center shadow-xs flex items-center justify-center gap-2"
               >
                 <Store className="w-4 h-4" />
-                <span>Anunciar Empresa / Loja (PIX)</span>
+                <span>Divulgar Minha Loja (R$ 30/mês)</span>
               </button>
             )}
 

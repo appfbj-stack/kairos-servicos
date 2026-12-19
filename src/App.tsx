@@ -37,6 +37,7 @@ import {
 } from './types.ts';
 import { StorageService } from './services/storage.ts';
 import { bootstrapFromBackend } from './services/backendSync.ts';
+import * as api from './services/api.ts';
 import { getCityNeighborhoods } from './data/sorocabaNeighborhoods.ts';
 
 // Components
@@ -64,6 +65,7 @@ import { ProfessionalRegisterModal } from './components/ProfessionalRegisterModa
 import { ClientRegisterModal } from './components/ClientRegisterModal.tsx';
 import { BusinessCarousel } from './components/BusinessCarousel.tsx';
 import { BusinessRegisterModal } from './components/BusinessRegisterModal.tsx';
+import { AuthLoginModal } from './components/AuthLoginModal.tsx';
 import { LandingCaptureView, LandingAudience } from './components/LandingCaptureView.tsx';
 import {
   calculateDistanceKm,
@@ -73,6 +75,13 @@ import {
 function getInitialLandingState(): { tab: string; audience: LandingAudience } {
   try {
     const params = new URLSearchParams(window.location.search);
+    if (
+      params.has('admin') ||
+      window.location.pathname.toLowerCase() === '/admin' ||
+      window.location.hash.toLowerCase() === '#/admin'
+    ) {
+      return { tab: 'admin_portal', audience: 'profissional' };
+    }
     const lp = params.get('lp')?.toLowerCase();
     if (lp === 'clientes' || lp === 'cliente') {
       return { tab: 'landing', audience: 'cliente' };
@@ -93,6 +102,8 @@ export default function App() {
   const [currentTab, setCurrentTab] = useState<string>(initialRoute.tab);
   const [landingAudience, setLandingAudience] = useState<LandingAudience>(initialRoute.audience);
   const [activeUser, setActiveUser] = useState<User>(() => StorageService.getActiveUser());
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
 
   // Cities & Categories
   const [cities, setCities] = useState<City[]>(() => StorageService.getCities());
@@ -235,6 +246,7 @@ export default function App() {
       }
       if (data.user) {
         setActiveUser(data.user);
+        setIsAuthenticated(true);
       }
       if (data.requests.length > 0) {
         setRequests(data.requests);
@@ -256,6 +268,29 @@ export default function App() {
     refreshAllState();
     setIsResetConfirmOpen(false);
     showToast('Dados de demonstração restaurados com sucesso!');
+  };
+
+  const handleUserLoginSuccess = (user: User) => {
+    StorageService.setActiveUser(user);
+    setActiveUser(user);
+    setIsAuthenticated(true);
+    if (user.role === 'admin') {
+      setCurrentTab('admin_portal');
+    } else if (user.role === 'profissional') {
+      setCurrentTab('painel_profissional');
+    } else if (user.role === 'empresa') {
+      setCurrentTab('painel_empresa');
+    } else {
+      setCurrentTab('pedidos');
+    }
+    showToast(`Bem-vindo(a), ${user.nome.split(' ')[0]}!`);
+  };
+
+  const handleLogout = async () => {
+    await api.AuthApi.logout().catch(() => undefined);
+    setIsAuthenticated(false);
+    setCurrentTab('home');
+    showToast('Você saiu da sua conta.');
   };
 
   const handleToggleFavorite = (id: string) => {
@@ -525,6 +560,35 @@ export default function App() {
     );
   }
 
+  // Dedicated Super Admin Portal (/?admin or /admin — completely separate from public navbar)
+  if (currentTab === 'admin_portal') {
+    return (
+      <div className="min-h-screen bg-slate-50">
+        <div className="bg-slate-900 text-slate-300 px-4 py-2 flex items-center justify-between text-xs border-b border-slate-800">
+          <span className="font-bold text-white">Kairós Serviços · Portal Exclusivo Super Admin</span>
+          <button
+            type="button"
+            onClick={() => {
+              try {
+                const url = new URL(window.location.href);
+                url.searchParams.delete('admin');
+                if (url.pathname.toLowerCase() === '/admin') url.pathname = '/';
+                window.history.replaceState({}, '', url.toString());
+              } catch {
+                // ignore
+              }
+              setCurrentTab('home');
+            }}
+            className="text-teal-300 hover:text-white font-semibold cursor-pointer"
+          >
+            ← Voltar ao site público
+          </button>
+        </div>
+        <AdminBackendPanel />
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col selection:bg-teal-500 selection:text-white">
       {/* Navigation Bar */}
@@ -532,7 +596,7 @@ export default function App() {
         currentTab={currentTab}
         setCurrentTab={setCurrentTab}
         activeUser={activeUser}
-        setActiveUser={setActiveUser}
+        isAuthenticated={isAuthenticated}
         selectedCity={selectedCity}
         setSelectedCity={handleCityChange}
         cities={cities}
@@ -547,7 +611,8 @@ export default function App() {
           setAiHelperQuery('');
           setIsAIHelperOpen(true);
         }}
-        onResetData={handleResetData}
+        onOpenLogin={() => setIsLoginModalOpen(true)}
+        onLogout={handleLogout}
         onOpenRegisterPro={() => setIsRegisterProModalOpen(true)}
         onOpenRegisterClient={() => setIsRegisterClientModalOpen(true)}
         onOpenRegisterBusiness={() => setIsBusinessRegisterModalOpen(true)}
@@ -1348,6 +1413,7 @@ export default function App() {
         onSuccess={(newUser, proceedToRequest) => {
           refreshAllState();
           setActiveUser(newUser);
+          setIsAuthenticated(true);
           setIsRegisterClientModalOpen(false);
           if (proceedToRequest) {
             setTargetProForRequest(null);
@@ -1372,6 +1438,7 @@ export default function App() {
         onSuccess={(newPro, newUser) => {
           refreshAllState();
           setActiveUser(newUser);
+          setIsAuthenticated(true);
           setCurrentTab('painel_profissional');
           setSelectedProForModal(newPro);
         }}
@@ -1485,6 +1552,16 @@ export default function App() {
           </div>
         </div>
       )}
+
+      {/* User Login Modal (Clients, Professionals & Stores — no Admin button) */}
+      <AuthLoginModal
+        isOpen={isLoginModalOpen}
+        onClose={() => setIsLoginModalOpen(false)}
+        onLoginSuccess={handleUserLoginSuccess}
+        onOpenRegisterClient={() => setIsRegisterClientModalOpen(true)}
+        onOpenRegisterPro={() => setIsRegisterProModalOpen(true)}
+        onOpenRegisterBusiness={() => setIsBusinessRegisterModalOpen(true)}
+      />
 
       {/* Non-blocking Toast Feedback */}
       {toastMessage && (
