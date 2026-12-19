@@ -460,9 +460,17 @@ export const BusinessRegisterModal: React.FC<BusinessRegisterModalProps> = ({
                 </button>
               </div>
 
-              <p className="text-[11px] text-slate-500 flex items-center justify-center gap-1.5">
+              <p className="text-[11px] text-slate-500 flex flex-wrap items-center justify-center gap-1.5">
                 <ShieldCheck className="w-4 h-4 text-teal-600" />
-                Use o mesmo e-mail ({email}) na Cakto para liberação automática imediata.
+                <span>Use o mesmo e-mail ({email}) na Cakto para liberação automática imediata.</span>
+                <a
+                  href="https://wa.me/5515991522240?text=Ol%C3%A1!%20Quero%20tirar%20uma%20d%C3%BAvida%20sobre%20anunciar%20minha%20loja%20no%20Kair%C3%B3s%20Servi%C3%A7os."
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-emerald-700 font-bold hover:underline"
+                >
+                  Dúvidas? WhatsApp (15) 99152-2240
+                </a>
               </p>
             </div>
           )}

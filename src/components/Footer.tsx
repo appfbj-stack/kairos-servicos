@@ -1,5 +1,5 @@
 import React from 'react';
-import { MapPin, ShieldCheck, Heart, Sparkles, Hourglass } from 'lucide-react';
+import { MapPin, ShieldCheck, Heart, Sparkles, Hourglass, MessageCircle } from 'lucide-react';
 import { City } from '../types.ts';
 
 interface FooterProps {
@@ -39,6 +39,15 @@ export const Footer: React.FC<FooterProps> = ({
             <MapPin className="w-3.5 h-3.5" />
             <span>Região Metropolitana de Sorocaba</span>
           </div>
+          <a
+            href="https://wa.me/5515991522240?text=Ol%C3%A1!%20Preciso%20de%20atendimento%20no%20Kair%C3%B3s%20Servi%C3%A7os."
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600/20 border border-emerald-500/40 px-3 py-1.5 text-emerald-300 font-semibold hover:bg-emerald-600/30 transition"
+          >
+            <MessageCircle className="w-3.5 h-3.5" />
+            <span>Suporte WhatsApp: (15) 99152-2240</span>
+          </a>
         </div>
 
         {/* Categories SEO */}
@@ -103,8 +112,8 @@ export const Footer: React.FC<FooterProps> = ({
               Nunca divulgamos números ou endereços de clientes em páginas públicas. Todo contato ocorre após solicitação ou proposta.
             </p>
           </div>
-          <p className="text-[11px] text-amber-300/80">
-            ★ Pacote de oportunidades: R$ 9,99 = 10 clientes liberados via PIX na tela.
+          <p className="text-[11px] text-amber-300/90">
+            ★ Profissionais: 5 créditos grátis + planos mensais (R$ 29,90 / R$ 49,90 / R$ 79,90) · Lojas: R$ 30,00/mês.
           </p>
           <div className="space-y-2 pt-1">
             {onOpenRegisterClient && (

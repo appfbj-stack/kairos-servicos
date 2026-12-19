@@ -264,9 +264,17 @@ export const PixPaymentModal: React.FC<PixPaymentModalProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 pt-2 text-xs text-slate-500">
-            <div className="inline-flex items-center gap-1.5">
+            <div className="inline-flex flex-wrap items-center gap-2">
               <ShieldCheck className="w-4 h-4 text-teal-600" />
               <span>Pagamento seguro processado pela <strong>Cakto</strong> · liberação automática via webhook.</span>
+              <a
+                href="https://wa.me/5515991522240?text=Ol%C3%A1!%20Tenho%20uma%20d%C3%BAvida%20sobre%20os%20planos%20do%20Kair%C3%B3s%20Servi%C3%A7os."
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-emerald-700 font-bold hover:underline"
+              >
+                Suporte WhatsApp: (15) 99152-2240
+              </a>
             </div>
             <button
               type="button"
