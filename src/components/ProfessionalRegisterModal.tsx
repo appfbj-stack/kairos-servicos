@@ -22,6 +22,7 @@ import { syncProfessionalRegistrationToBackend } from '../services/backendSync.t
 import { LgpdConsentCheckbox } from './LgpdConsentCheckbox.tsx';
 import { NeighborhoodCombobox } from './NeighborhoodCombobox.tsx';
 import { getCityNeighborhoods, normalizeText } from '../data/sorocabaNeighborhoods.ts';
+import { trackPixel } from '../utils/pixel.ts';
 
 interface ProfessionalRegisterModalProps {
   isOpen: boolean;
@@ -357,6 +358,7 @@ export const ProfessionalRegisterModal: React.FC<ProfessionalRegisterModalProps>
         result.professional.disponivelAgora = false;
       }
 
+      trackPixel('CompleteRegistration', { content_name: 'profissional', content_category: categoriaId });
       setRegisteredResult(result);
     } catch (err) {
       console.error('Erro ao cadastrar profissional:', err);

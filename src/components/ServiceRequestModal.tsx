@@ -15,6 +15,7 @@ import { StorageService } from '../services/storage.ts';
 import { syncServiceRequestToBackend } from '../services/backendSync.ts';
 import { NeighborhoodCombobox } from './NeighborhoodCombobox.tsx';
 import { getCityNeighborhoods } from '../data/sorocabaNeighborhoods.ts';
+import { trackPixel } from '../utils/pixel.ts';
 
 interface ServiceRequestModalProps {
   isOpen: boolean;
@@ -158,6 +159,7 @@ export const ServiceRequestModal: React.FC<ServiceRequestModalProps> = ({
         );
       }
 
+      trackPixel('Lead', { content_name: 'pedido_servico', content_category: categoriaId });
       setSubmittedSuccess(true);
       setTimeout(() => {
         setSubmittedSuccess(false);

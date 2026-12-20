@@ -15,6 +15,7 @@ import {
 import { Business } from '../types.ts';
 import { StorageService } from '../services/storage.ts';
 import { trackListingClickInBackend } from '../services/backendSync.ts';
+import { trackPixel } from '../utils/pixel.ts';
 
 interface BusinessCarouselProps {
   businesses: Business[];
@@ -173,6 +174,7 @@ export const BusinessCarousel: React.FC<BusinessCarouselProps> = ({
             e.stopPropagation();
             StorageService.trackBusinessClick(biz.id, 'whatsapp');
             trackListingClickInBackend(biz.id, 'whatsapp');
+            trackPixel('Contact', { content_name: biz.nome });
           };
 
           const handleCall = (e: React.MouseEvent) => {

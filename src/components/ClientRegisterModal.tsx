@@ -18,6 +18,7 @@ import { syncClientRegistrationToBackend } from '../services/backendSync.ts';
 import { LgpdConsentCheckbox } from './LgpdConsentCheckbox.tsx';
 import { NeighborhoodCombobox } from './NeighborhoodCombobox.tsx';
 import { getCityNeighborhoods } from '../data/sorocabaNeighborhoods.ts';
+import { trackPixel } from '../utils/pixel.ts';
 
 interface ClientRegisterModalProps {
   isOpen: boolean;
@@ -119,6 +120,7 @@ export const ClientRegisterModal: React.FC<ClientRegisterModalProps> = ({
         avatarUrl: selectedAvatar
       });
 
+      trackPixel('CompleteRegistration', { content_name: 'cliente' });
       setCreatedUser(newUser);
     } catch (err) {
       console.error(err);

@@ -22,6 +22,7 @@ import {
 import { LgpdConsentCheckbox } from './LgpdConsentCheckbox.tsx';
 import { NeighborhoodCombobox } from './NeighborhoodCombobox.tsx';
 import { getCityNeighborhoods } from '../data/sorocabaNeighborhoods.ts';
+import { trackPixel } from '../utils/pixel.ts';
 
 import heroProImg from '../assets/images/lp_hero_pro_1797670427077.jpg';
 import heroClientImg from '../assets/images/lp_hero_client_1797670427125.jpg';
@@ -231,6 +232,7 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
         status: 'ATIVO',
         email: proEmail.trim() || undefined
       });
+      trackPixel('CompleteRegistration', { content_name: 'profissional_lp' });
       setRegisteredPro(result);
     } catch {
       setProErrors({ form: 'Não foi possível concluir seu cadastro. Tente novamente.' });
@@ -271,6 +273,7 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
         cidadeId: selectedCity.id,
         avatarUrl: DEFAULT_CLIENT_AVATAR
       });
+      trackPixel('CompleteRegistration', { content_name: 'cliente_lp' });
       setRegisteredClient(created);
     } catch {
       setCliError('Não foi possível salvar seu cadastro. Tente novamente.');

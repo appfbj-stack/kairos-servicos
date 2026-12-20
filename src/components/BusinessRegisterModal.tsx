@@ -20,6 +20,7 @@ import { StorageService } from '../services/storage.ts';
 import { LgpdConsentCheckbox } from './LgpdConsentCheckbox.tsx';
 import { NeighborhoodCombobox } from './NeighborhoodCombobox.tsx';
 import { getCityNeighborhoods } from '../data/sorocabaNeighborhoods.ts';
+import { trackPixel } from '../utils/pixel.ts';
 
 interface BusinessRegisterModalProps {
   isOpen: boolean;
@@ -194,6 +195,7 @@ export const BusinessRegisterModal: React.FC<BusinessRegisterModalProps> = ({
         status: 'PENDENTE',
       });
 
+      trackPixel('CompleteRegistration', { content_name: 'loja' });
       let finalCheckoutUrl = storePlan.checkoutUrl;
       if (finalCheckoutUrl) {
         try {
@@ -205,6 +207,7 @@ export const BusinessRegisterModal: React.FC<BusinessRegisterModalProps> = ({
         } catch {
           // keep original url
         }
+        trackPixel('InitiateCheckout', { content_name: 'loja_mensal_30', value: 30, currency: 'BRL' });
         window.open(finalCheckoutUrl, '_blank', 'noopener,noreferrer');
         setCheckoutNotice(
           'Checkout da Cakto (R$ 30,00/mês) aberto! Assim que o pagamento for aprovado, sua loja é liberada automaticamente no site e no carrossel.',

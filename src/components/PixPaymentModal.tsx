@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { Professional } from '../types.ts';
 import { PlansApi, type PlanCatalogItem } from '../services/api.ts';
+import { trackPixel } from '../utils/pixel.ts';
 
 interface PixPaymentModalProps {
   isOpen: boolean;
@@ -117,6 +118,7 @@ export const PixPaymentModal: React.FC<PixPaymentModalProps> = ({
       : 0;
 
   const handleSubscribe = (plan: PlanCatalogItem) => {
+    trackPixel('InitiateCheckout', { content_name: plan.slug, value: plan.priceMonthly, currency: 'BRL' });
     if (plan.checkoutUrl) {
       window.open(plan.checkoutUrl, '_blank', 'noopener,noreferrer');
       setSelectedNotice(
