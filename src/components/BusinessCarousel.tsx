@@ -16,6 +16,7 @@ import { Business } from '../types.ts';
 import { StorageService } from '../services/storage.ts';
 import { trackListingClickInBackend } from '../services/backendSync.ts';
 import { trackPixel } from '../utils/pixel.ts';
+import { useLojaPrice } from '../hooks/useLojaPrice.ts';
 
 interface BusinessCarouselProps {
   businesses: Business[];
@@ -32,6 +33,8 @@ export const BusinessCarousel: React.FC<BusinessCarouselProps> = ({
   onOpenRegisterModal,
   getCategoryName
 }) => {
+  const { brlCurtoMes } = useLojaPrice();
+
   // Select sponsored and top-rated active businesses for advertisement carousel
   const carouselItems = businesses
     .filter((b) => b.anuncioAtivo !== false && b.status === 'ATIVO')
@@ -116,10 +119,10 @@ export const BusinessCarousel: React.FC<BusinessCarouselProps> = ({
             id="btn-anunciar-empresa-carrossel"
             onClick={onOpenRegisterModal}
             className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-700 hover:to-amber-600 text-white text-xs font-bold shadow-xs transition hover:shadow cursor-pointer"
-            title="Anuncie sua loja por R$ 30/mês na Cakto"
+            title={`Anuncie sua loja por ${brlCurtoMes} na Cakto`}
           >
             <PlusCircle className="w-4 h-4" />
-            <span>Anuncie Sua Loja (R$ 30/mês)</span>
+            <span>Anuncie Sua Loja ({brlCurtoMes})</span>
           </button>
 
           <div className="flex items-center gap-1 bg-white/90 backdrop-blur-xs p-1 rounded-xl border border-amber-200">
@@ -301,7 +304,7 @@ export const BusinessCarousel: React.FC<BusinessCarouselProps> = ({
         <div className="flex items-center gap-2 text-slate-700">
           <Store className="w-4 h-4 text-amber-600 shrink-0" />
           <span>
-            Tem uma loja ou comércio em {cityName}? <strong>Anuncie por R$ 30/mês</strong> com logotipo, telefone, descrição e botão direto para o seu WhatsApp.
+            Tem uma loja ou comércio em {cityName}? <strong>Anuncie por {brlCurtoMes}</strong> com logotipo, telefone, descrição e botão direto para o seu WhatsApp.
           </span>
         </div>
 

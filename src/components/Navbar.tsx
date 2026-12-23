@@ -21,6 +21,7 @@ import {
 import { User as UserType, City, UserRole } from '../types.ts';
 import { StorageService } from '../services/storage.ts';
 import { PWAInstallButton } from './PWAInstallButton.tsx';
+import { useLojaPrice } from '../hooks/useLojaPrice.ts';
 
 interface NavbarProps {
   currentTab: string;
@@ -63,6 +64,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [cityDropdownOpen, setCityDropdownOpen] = useState(false);
+  const { brlCurtoMes } = useLojaPrice();
 
   const handleOpenMyPanel = () => {
     if (activeUser.role === 'admin') {
@@ -570,7 +572,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 className="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-600 to-amber-500 text-white text-sm font-bold text-center shadow-xs flex items-center justify-center gap-2"
               >
                 <Store className="w-4 h-4" />
-                <span>Divulgar Minha Loja (R$ 30/mês)</span>
+                <span>Divulgar Minha Loja ({brlCurtoMes})</span>
               </button>
             )}
 

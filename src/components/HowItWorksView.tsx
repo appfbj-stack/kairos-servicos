@@ -12,6 +12,7 @@ import {
   ArrowRight,
   Coins
 } from 'lucide-react';
+import { useLojaPrice } from '../hooks/useLojaPrice.ts';
 
 export const HowItWorksView: React.FC<{
   onOpenNewRequest: () => void;
@@ -21,6 +22,8 @@ export const HowItWorksView: React.FC<{
   onOpenRegisterClient?: () => void;
   onOpenRegisterBusiness?: () => void;
 }> = ({ onOpenNewRequest, onGoToPros, onGoToBizs, onOpenRegisterPro, onOpenRegisterClient, onOpenRegisterBusiness }) => {
+  const { brl, brlMes, brlCurtoMes } = useLojaPrice();
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-16">
       {/* Hero Intro */}
@@ -174,7 +177,7 @@ export const HowItWorksView: React.FC<{
           </div>
           <div>
             <h2 className="text-xl font-extrabold text-slate-900">Para Empresas, Lojas & Comércios Locais</h2>
-            <p className="text-xs text-slate-500">Plano mensal de R$ 30,00 com banner na página principal, WhatsApp direto e mapa</p>
+            <p className="text-xs text-slate-500">Plano mensal de {brl} com banner na página principal, WhatsApp direto e mapa</p>
           </div>
         </div>
 
@@ -185,7 +188,7 @@ export const HowItWorksView: React.FC<{
             </div>
             <h3 className="font-bold text-slate-900 text-sm">1. Banner Descritivo + WhatsApp Direto</h3>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Por <strong>R$ 30,00/mês</strong>, sua loja aparece no carrossel e na vitrine da cidade com logotipo, descrição curta, telefone para ligar e botão direto para o WhatsApp da loja.
+              Por <strong>{brlMes}</strong>, sua loja aparece no carrossel e na vitrine da cidade com logotipo, descrição curta, telefone para ligar e botão direto para o WhatsApp da loja.
             </p>
           </div>
 
@@ -216,7 +219,7 @@ export const HowItWorksView: React.FC<{
               onClick={onOpenRegisterBusiness}
               className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-md transition cursor-pointer"
             >
-              <span>Divulgar Minha Loja (R$ 30/mês)</span>
+              <span>Divulgar Minha Loja ({brlCurtoMes})</span>
               <ArrowRight className="w-4 h-4" />
             </button>
           )}

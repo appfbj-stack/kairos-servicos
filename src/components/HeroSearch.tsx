@@ -14,6 +14,7 @@ import {
   ExternalLink
 } from 'lucide-react';
 import { City, ServiceCategory } from '../types.ts';
+import { useLojaPrice } from '../hooks/useLojaPrice.ts';
 
 interface HeroSearchProps {
   selectedCity: City;
@@ -40,6 +41,7 @@ export const HeroSearch: React.FC<HeroSearchProps> = ({
   onOpenLandingPage
 }) => {
   const [query, setQuery] = useState('');
+  const { brlCurtoMes } = useLojaPrice();
 
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -128,7 +130,7 @@ export const HeroSearch: React.FC<HeroSearchProps> = ({
                   <div className="text-left leading-tight">
                     <div>Divulgar Loja</div>
                     <div className="text-[11px] font-medium text-emerald-200">
-                      Plano R$ 30/mês · WhatsApp
+                      Plano {brlCurtoMes} · WhatsApp
                     </div>
                   </div>
                 </button>

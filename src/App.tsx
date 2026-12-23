@@ -67,6 +67,7 @@ import { BusinessCarousel } from './components/BusinessCarousel.tsx';
 import { BusinessRegisterModal } from './components/BusinessRegisterModal.tsx';
 import { AuthLoginModal } from './components/AuthLoginModal.tsx';
 import { LandingCaptureView, LandingAudience } from './components/LandingCaptureView.tsx';
+import { useLojaPrice } from './hooks/useLojaPrice.ts';
 import {
   calculateDistanceKm,
   getProfessionalCoordinates
@@ -124,6 +125,7 @@ export default function App() {
   const [selectedNeighborhood, setSelectedNeighborhood] = useState<string | null>(null);
   const [filterAvailableNowOnly, setFilterAvailableNowOnly] = useState(false);
   const [minRatingFilter, setMinRatingFilter] = useState<number>(0);
+  const { brl, brlMes, brlCurtoMes } = useLojaPrice();
 
   // Geolocation & Distance Filter
   const [userLocation, setUserLocation] = useState<UserLocation | null>(null);
@@ -836,7 +838,7 @@ export default function App() {
                         <Store className="w-3.5 h-3.5" /> Para Lojas & Comércios
                       </span>
                       <span className="text-xs font-black text-emerald-800 bg-emerald-100 px-2.5 py-1 rounded-full">
-                        R$ 30,00 / mês
+                        {brl} / mês
                       </span>
                     </div>
                     <h3 className="text-lg font-extrabold text-slate-900">
@@ -867,7 +869,7 @@ export default function App() {
                     onClick={() => setIsBusinessRegisterModalOpen(true)}
                     className="mt-5 w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition cursor-pointer"
                   >
-                    Divulgar Minha Loja (R$ 30/mês)
+                    Divulgar Minha Loja ({brlCurtoMes})
                   </button>
                 </div>
               </div>
@@ -879,13 +881,13 @@ export default function App() {
                 <div className="space-y-2 max-w-xl">
                   <div className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-300 bg-amber-400/20 px-3 py-1 rounded-full">
                     <Zap className="w-3.5 h-3.5" />
-                    <span>Profissionais: 5 Créditos Grátis • Lojas: R$ 30,00/mês</span>
+                    <span>Profissionais: 5 Créditos Grátis • Lojas: {brlMes}</span>
                   </div>
                   <h3 className="text-2xl font-extrabold text-white">
                     Você é profissional autônomo ou tem uma loja em {selectedCity.nome}?
                   </h3>
                   <p className="text-sm text-teal-100 leading-relaxed">
-                    Profissionais começam com 5 créditos grátis e planos a partir de R$ 29,90/mês. Lojas e comércios locais anunciam com banner, WhatsApp direto e mapa por R$ 30,00/mês.
+                    Profissionais começam com 5 créditos grátis e planos a partir de R$ 29,90/mês. Lojas e comércios locais anunciam com banner, WhatsApp direto e mapa por {brlMes}.
                   </p>
                 </div>
 
@@ -903,7 +905,7 @@ export default function App() {
                     onClick={() => setIsBusinessRegisterModalOpen(true)}
                     className="px-5 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm transition text-center cursor-pointer shadow-md"
                   >
-                    Divulgar Loja (R$ 30/mês)
+                    Divulgar Loja ({brlCurtoMes})
                   </button>
 
                   <button
@@ -1138,10 +1140,10 @@ export default function App() {
               <button
                 onClick={() => setIsBusinessRegisterModalOpen(true)}
                 className="flex items-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-700 hover:to-amber-600 text-white text-xs font-black shadow-md transition cursor-pointer self-start sm:self-auto shrink-0"
-                title="Divulgue sua loja por R$ 30,00/mês com WhatsApp direto e mapa"
+                title={`Divulgue sua loja por ${brlMes} com WhatsApp direto e mapa`}
               >
                 <PlusCircle className="w-4 h-4" />
-                <span>Divulgar Minha Loja (R$ 30/mês)</span>
+                <span>Divulgar Minha Loja ({brlCurtoMes})</span>
               </button>
             </div>
 

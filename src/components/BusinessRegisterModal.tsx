@@ -36,7 +36,7 @@ const DEFAULT_STORE_PLAN: PlanCatalogItem = {
   tagline: 'Divulgue sua loja com logotipo, telefone, WhatsApp e mapa',
   description:
     'Apareça na vitrine e no carrossel de propaganda do Kairós Serviços para clientes do seu bairro e cidade ligarem ou traçarem rota até a sua loja.',
-  priceMonthly: 30,
+  priceMonthly: 50,
   creditsPerMonth: 0,
   popular: true,
   badge: 'Comércio Local',
@@ -60,6 +60,8 @@ export const BusinessRegisterModal: React.FC<BusinessRegisterModalProps> = ({
 }) => {
   const [step, setStep] = useState<'form' | 'checkout' | 'done'>('form');
   const [storePlan, setStorePlan] = useState<PlanCatalogItem>(DEFAULT_STORE_PLAN);
+  const precoLoja = `R$ ${storePlan.priceMonthly.toFixed(2).replace('.', ',')}`;
+  const precoLojaCurto = `R$ ${storePlan.priceMonthly}`;
 
   // Form states
   const [nome, setNome] = useState('');
@@ -207,14 +209,14 @@ export const BusinessRegisterModal: React.FC<BusinessRegisterModalProps> = ({
         } catch {
           // keep original url
         }
-        trackPixel('InitiateCheckout', { content_name: 'loja_mensal_30', value: 30, currency: 'BRL' });
+        trackPixel('InitiateCheckout', { content_name: 'loja_mensal_30', value: storePlan.priceMonthly, currency: 'BRL' });
         window.open(finalCheckoutUrl, '_blank', 'noopener,noreferrer');
         setCheckoutNotice(
-          'Checkout da Cakto (R$ 30,00/mês) aberto! Assim que o pagamento for aprovado, sua loja é liberada automaticamente no site e no carrossel.',
+          `Checkout da Cakto (${precoLoja}/mês) aberto! Assim que o pagamento for aprovado, sua loja é liberada automaticamente no site e no carrossel.`,
         );
       } else {
         setCheckoutNotice(
-          'Cadastro salvo! O link de pagamento automático da Cakto (R$ 30,00/mês) está sendo vinculado e assim que aprovado sua loja entra no ar.',
+          `Cadastro salvo! O link de pagamento automático da Cakto (${precoLoja}/mês) está sendo vinculado e assim que aprovado sua loja entra no ar.`,
         );
       }
 
@@ -241,7 +243,7 @@ export const BusinessRegisterModal: React.FC<BusinessRegisterModalProps> = ({
               <Store className="w-5 h-5 text-amber-200" />
             </div>
             <div>
-              <h2 className="text-lg font-extrabold">Anunciar minha Loja · R$ 30/mês</h2>
+              <h2 className="text-lg font-extrabold">Anunciar minha Loja · {precoLojaCurto}/mês</h2>
               <p className="text-xs text-amber-100">
                 Logotipo, telefone, WhatsApp e rota no Google Maps · ativação automática pela Cakto
               </p>
@@ -416,7 +418,7 @@ export const BusinessRegisterModal: React.FC<BusinessRegisterModalProps> = ({
                 type="submit"
                 className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white py-3 text-sm font-extrabold transition cursor-pointer"
               >
-                <span>Continuar para o Plano R$ 30/mês</span>
+                <span>Continuar para o Plano {precoLojaCurto}/mês</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </form>
@@ -440,7 +442,7 @@ export const BusinessRegisterModal: React.FC<BusinessRegisterModalProps> = ({
                       <h3 className="text-xl font-black text-white">{storePlan.name}</h3>
                     </div>
                     <div className="text-right">
-                      <span className="text-2xl font-black text-white">R$ 30,00</span>
+                      <span className="text-2xl font-black text-white">{precoLoja}</span>
                       <span className="block text-[11px] text-amber-200">/mês na Cakto</span>
                     </div>
                   </div>
@@ -477,7 +479,7 @@ export const BusinessRegisterModal: React.FC<BusinessRegisterModalProps> = ({
                   onClick={() => void handleRegisterAndGoToCakto()}
                   className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white py-3 text-sm font-extrabold transition cursor-pointer disabled:opacity-50"
                 >
-                  <span>{submitting ? 'Salvando loja...' : 'Cadastrar e Pagar R$ 30/mês na Cakto'}</span>
+                  <span>{submitting ? 'Salvando loja...' : `Cadastrar e Pagar ${precoLojaCurto}/mês na Cakto`}</span>
                   <ExternalLink className="w-4 h-4" />
                 </button>
               </div>

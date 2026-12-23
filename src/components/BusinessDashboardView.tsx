@@ -18,6 +18,7 @@ import { Business, ServiceCategory } from '../types.ts';
 import { StorageService } from '../services/storage.ts';
 import { ListingsApi } from '../services/api.ts';
 import { isUuid } from '../services/backendSync.ts';
+import { useLojaPrice } from '../hooks/useLojaPrice.ts';
 
 interface BusinessDashboardViewProps {
   business: Business;
@@ -42,6 +43,7 @@ export const BusinessDashboardView: React.FC<BusinessDashboardViewProps> = ({
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const { brlCurtoMes } = useLojaPrice();
 
   useEffect(() => {
     if (!business) return;
@@ -61,7 +63,7 @@ export const BusinessDashboardView: React.FC<BusinessDashboardViewProps> = ({
           <Store className="w-10 h-10 text-amber-500 mx-auto mb-3" />
           <h2 className="text-lg font-bold text-slate-900">Nenhuma loja vinculada</h2>
           <p className="text-sm text-slate-500 mt-1">
-            Cadastre sua loja pelo botão "Anuncie Sua Loja (R$ 30/mês)" para acessar seu painel e editar seu banner.
+            Cadastre sua loja pelo botão "Anuncie Sua Loja ({brlCurtoMes})" para acessar seu painel e editar seu banner.
           </p>
         </div>
       </div>
@@ -179,7 +181,7 @@ export const BusinessDashboardView: React.FC<BusinessDashboardViewProps> = ({
         {/* Assinatura Mensal Cakto Status */}
         <div className="flex items-center gap-3 bg-slate-50 p-3 rounded-2xl border border-slate-200 w-full md:w-auto justify-between">
           <div className="px-2">
-            <span className="text-xs font-bold text-slate-700 block">Plano Loja & Comércio · R$ 30/mês</span>
+            <span className="text-xs font-bold text-slate-700 block">Plano Loja & Comércio · {brlCurtoMes}</span>
             <span className={`text-[11px] font-semibold flex items-center gap-1.5 ${isActive ? 'text-emerald-600' : 'text-rose-600'}`}>
               <Award className="w-3.5 h-3.5" />
               {isActive
