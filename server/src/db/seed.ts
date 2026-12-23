@@ -112,7 +112,7 @@ const CATEGORIAS_PADRAO = [
 
 const DEFAULT_SETTINGS: Array<{ key: string; value: unknown; descricao: string }> = [
   { key: 'monetization_enabled', value: false, descricao: 'Liga/desliga cobrança (false = MVP grátis)' },
-  { key: 'lojista_price_monthly', value: 19.99, descricao: 'Mensalidade lojista em R$' },
+  { key: 'lojista_price_monthly', value: 50, descricao: 'Mensalidade lojista em R$ (propaganda)' },
   { key: 'lojista_free_months', value: 6, descricao: 'Meses grátis iniciais do lojista' },
   { key: 'profissional_free_credits', value: 5, descricao: 'Créditos grátis ao cadastrar profissional' },
   { key: 'profissional_free_credits_validity_days', value: 180, descricao: 'Validade dos créditos grátis (dias)' },

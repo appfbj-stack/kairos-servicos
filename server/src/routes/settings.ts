@@ -13,6 +13,7 @@ import { settings, auditLogs } from '../db/schema.ts';
 import { asyncHandler, HttpError } from '../middleware/error.ts';
 import { requireAuth, requireRole } from '../middleware/auth.ts';
 import { updateSettingSchema, settingsKeys } from '../lib/validators.ts';
+import { invalidatePlatformSettingsCache } from '../lib/platformSettings.ts';
 import { logger } from '../lib/logger.ts';
 
 const router = Router();
@@ -70,6 +71,8 @@ router.patch(
 
     if (!updated) throw new HttpError(404, 'not_found');
 
+    invalidatePlatformSettingsCache();
+
     await db.insert(auditLogs).values({
       tipo: 'configuracao',
       acao: `setting ${key} atualizado`,
@@ -112,6 +115,8 @@ router.post(
         results.push({ key, ok: false, error: String(err) });
       }
     }
+
+    invalidatePlatformSettingsCache();
 
     await db.insert(auditLogs).values({
       tipo: 'configuracao',

@@ -17,14 +17,17 @@ import {
 import { asyncHandler } from '../middleware/error.ts';
 import {
   buildPrefilledCheckoutUrl,
+  DEFAULT_LOJISTA_PRICE_MONTHLY,
   FREE_CREDITS_ON_SIGNUP,
   getAllCaktoPlansCatalog,
   getBusinessPlanCatalogItem,
   getSubscriptionPlansCatalog,
+  LEGACY_LOJISTA_PRICE_MONTHLY,
   parseCaktoEvent,
   resolvePlanFromCaktoEvent,
   verifyCaktoSignature,
 } from '../lib/cakto.ts';
+import { getLojistaPriceMonthly } from '../lib/platformSettings.ts';
 import { logger } from '../lib/logger.ts';
 
 const router = Router();
@@ -49,7 +52,10 @@ router.get(
       caktoConfigured: Boolean(plan.checkoutUrl),
     }));
 
-    const business = getBusinessPlanCatalogItem();
+    const business = getBusinessPlanCatalogItem(
+      process.env,
+      await getLojistaPriceMonthly(DEFAULT_LOJISTA_PRICE_MONTHLY),
+    );
     const businessPlan = {
       slug: business.slug,
       name: business.name,
@@ -100,6 +106,12 @@ router.post(
     if (!event) {
       return res.status(400).json({ error: 'invalid_payload' });
     }
+
+    // Preço atual da propaganda (editável no Super Admin) + preço histórico,
+    // pra continuar casando pagamentos antigos que ainda cobram R$ 30.
+    const lojistaPrice = await getLojistaPriceMonthly(DEFAULT_LOJISTA_PRICE_MONTHLY);
+    const catalog = getAllCaktoPlansCatalog(process.env, lojistaPrice);
+    const legacyCatalog = getAllCaktoPlansCatalog(process.env, LEGACY_LOJISTA_PRICE_MONTHLY);
 
     const result = await db.transaction(async (tx) => {
       // Idempotência estrita por event_id
@@ -152,8 +164,8 @@ router.post(
         .where(eq(listings.userId, userId))
         .limit(1);
 
-      const catalog = getAllCaktoPlansCatalog();
-      const matchedPlan = resolvePlanFromCaktoEvent(catalog, event);
+      const matchedPlan =
+        resolvePlanFromCaktoEvent(catalog, event) ?? resolvePlanFromCaktoEvent(legacyCatalog, event);
 
       if (event.action === 'activate') {
         if (!matchedPlan) {

@@ -3,6 +3,18 @@ import crypto from 'node:crypto';
 export const CAKTO_TIMESTAMP_TOLERANCE_SECONDS = 15 * 60;
 export const FREE_CREDITS_ON_SIGNUP = 5;
 
+/**
+ * Preço padrão da propaganda das lojas (R$/mês).
+ * O valor real vem da setting `lojista_price_monthly` (editável no Super Admin).
+ */
+export const DEFAULT_LOJISTA_PRICE_MONTHLY = 50;
+
+/**
+ * Preço histórico da propaganda (R$ 30).
+ * Mantido pra continuar casando webhooks de assinaturas que ainda cobram o valor antigo.
+ */
+export const LEGACY_LOJISTA_PRICE_MONTHLY = 30;
+
 export type CaktoPlanSlug = 'basico_20' | 'profissional_50' | 'premium_80' | 'loja_mensal_30';
 export type CaktoPaymentMethod = 'pix_automatico' | 'cartao_credito';
 export type CaktoNormalizedAction = 'activate' | 'mark_late' | 'pause' | 'cancel' | 'refund' | 'ignore';
@@ -114,7 +126,13 @@ export function getSubscriptionPlansCatalog(env: NodeJS.ProcessEnv = process.env
   ];
 }
 
-export function getBusinessPlanCatalogItem(env: NodeJS.ProcessEnv = process.env): SubscriptionPlanCatalogItem {
+export function getBusinessPlanCatalogItem(
+  env: NodeJS.ProcessEnv = process.env,
+  priceMonthlyOverride?: number,
+): SubscriptionPlanCatalogItem {
+  const priceMonthly = priceMonthlyOverride ?? DEFAULT_LOJISTA_PRICE_MONTHLY;
+  const priceCents = Math.round(priceMonthly * 100);
+
   return {
     slug: 'loja_mensal_30',
     targetRole: 'empresa',
@@ -122,8 +140,8 @@ export function getBusinessPlanCatalogItem(env: NodeJS.ProcessEnv = process.env)
     tagline: 'Divulgue sua loja com logotipo, telefone, WhatsApp e mapa',
     description:
       'Apareça na vitrine e no carrossel de propaganda do Kairós Serviços para clientes do seu bairro e cidade ligarem ou traçarem rota até a sua loja.',
-    priceMonthly: 30.0,
-    priceCents: 3000,
+    priceMonthly,
+    priceCents,
     creditsPerMonth: 0,
     popular: true,
     badge: 'Comércio Local',
@@ -140,8 +158,11 @@ export function getBusinessPlanCatalogItem(env: NodeJS.ProcessEnv = process.env)
   };
 }
 
-export function getAllCaktoPlansCatalog(env: NodeJS.ProcessEnv = process.env): SubscriptionPlanCatalogItem[] {
-  return [...getSubscriptionPlansCatalog(env), getBusinessPlanCatalogItem(env)];
+export function getAllCaktoPlansCatalog(
+  env: NodeJS.ProcessEnv = process.env,
+  lojistaPriceMonthly?: number,
+): SubscriptionPlanCatalogItem[] {
+  return [...getSubscriptionPlansCatalog(env), getBusinessPlanCatalogItem(env, lojistaPriceMonthly)];
 }
 
 /**

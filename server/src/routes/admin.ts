@@ -8,15 +8,27 @@
  *   GET  /admin/pix/pending
  *   PATCH /admin/pix/:id/confirm
  *   GET  /admin/audit-logs
+ *   GET  /admin/lojas
+ *   POST /admin/lojas
+ *   PATCH /admin/lojas/:id
+ *   PATCH /admin/lojas/:id/anuncio
  */
 
+import crypto from 'node:crypto';
 import { Router, type Request, type Response } from 'express';
+import bcrypt from 'bcryptjs';
 import { eq, and, desc, sql, ne } from 'drizzle-orm';
 import { db } from '../db/client.ts';
 import { users, listings, pixTransactions, auditLogs, serviceRequests } from '../db/schema.ts';
 import { asyncHandler, HttpError } from '../middleware/error.ts';
 import { requireAuth, requireRole } from '../middleware/auth.ts';
-import { adminUpdateListingStatusSchema, adminUpdateUserStatusSchema } from '../lib/validators.ts';
+import {
+  adminAnuncioSchema,
+  adminLojaSchema,
+  adminLojaUpdateSchema,
+  adminUpdateListingStatusSchema,
+  adminUpdateUserStatusSchema,
+} from '../lib/validators.ts';
 import { logger } from '../lib/logger.ts';
 
 const router = Router();
@@ -243,6 +255,200 @@ router.get(
       .orderBy(desc(auditLogs.criadoEm))
       .limit(limit);
     return res.json({ logs: rows });
+  }),
+);
+
+// ============================================================
+// Lojas (propaganda) — CRUD do admin
+// ============================================================
+
+function slugify(value: string): string {
+  return value
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40);
+}
+
+/** GET /admin/lojas — todas as lojas (listings tipo=empresa) */
+router.get(
+  '/lojas',
+  asyncHandler(async (_req: Request, res: Response) => {
+    const rows = await db
+      .select({
+        id: listings.id,
+        nome: listings.nome,
+        imagemUrl: listings.imagemUrl,
+        descricao: listings.descricao,
+        whatsapp: listings.whatsapp,
+        telefone: listings.telefone,
+        emailPublico: listings.emailPublico,
+        site: listings.site,
+        instagram: listings.instagram,
+        servicos: listings.servicos,
+        endereco: listings.endereco,
+        cityId: listings.cityId,
+        neighborhoodId: listings.neighborhoodId,
+        categoryId: listings.categoryId,
+        status: listings.status,
+        anuncioAtivo: listings.anuncioAtivo,
+        anuncioExpiraEm: listings.anuncioExpiraEm,
+        visualizacoes: listings.visualizacoes,
+        cliquesWhatsapp: listings.cliquesWhatsapp,
+        userId: listings.userId,
+        email: users.email,
+        criadoEm: listings.criadoEm,
+      })
+      .from(listings)
+      .innerJoin(users, eq(listings.userId, users.id))
+      .where(eq(listings.tipo, 'empresa'))
+      .orderBy(desc(listings.anuncioAtivo), desc(listings.criadoEm))
+      .limit(200);
+
+    return res.json({ lojas: rows });
+  }),
+);
+
+/** POST /admin/lojas — cadastra uma loja (cria a conta de acesso junto) */
+router.post(
+  '/lojas',
+  asyncHandler(async (req: Request, res: Response) => {
+    const data = adminLojaSchema.parse(req.body);
+
+    const email = (data.email?.trim() || `loja.${slugify(data.nome)}.${Date.now().toString(36)}@kairos.local`)
+      .toLowerCase();
+
+    const [emailEmUso] = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(sql`lower(${users.email}) = ${email}`)
+      .limit(1);
+    if (emailEmUso) {
+      throw new HttpError(409, 'email_em_uso', 'Já existe uma conta com esse e-mail');
+    }
+
+    // Conta criada pelo admin: senha aleatória (a loja pode redefinir depois).
+    const senhaTemporaria = `Ks!${crypto.randomUUID().replace(/-/g, '').slice(0, 14)}`;
+
+    const [user] = await db
+      .insert(users)
+      .values({
+        nome: data.nome,
+        email,
+        passwordHash: await bcrypt.hash(senhaTemporaria, 10),
+        telefone: data.whatsapp,
+        role: 'empresa',
+        cityId: data.cityId,
+        neighborhoodId: data.neighborhoodId ?? null,
+      })
+      .returning();
+
+    const [listing] = await db
+      .insert(listings)
+      .values({
+        userId: user.id,
+        tipo: 'empresa',
+        categoryId: data.categoryId,
+        nome: data.nome,
+        descricao: data.descricao ?? null,
+        whatsapp: data.whatsapp,
+        telefone: data.telefone ?? data.whatsapp,
+        emailPublico: data.email ?? null,
+        cityId: data.cityId,
+        neighborhoodId: data.neighborhoodId ?? null,
+        endereco: data.endereco ?? null,
+        site: data.site ?? null,
+        instagram: data.instagram ?? null,
+        servicos: data.servicos,
+        status: data.status,
+      })
+      .returning();
+
+    await audit(
+      'aprovacao',
+      `loja cadastrada pelo admin: ${data.nome}`,
+      { listingId: listing.id, userId: user.id },
+      req.user!,
+    );
+
+    logger.info({ listingId: listing.id, userId: user.id }, 'loja cadastrada pelo admin');
+
+    return res.status(201).json({
+      loja: { ...listing, email },
+      usuario: { id: user.id, email, senhaTemporaria },
+    });
+  }),
+);
+
+/** PATCH /admin/lojas/:id — edita os dados da loja */
+router.patch(
+  '/lojas/:id',
+  asyncHandler(async (req: Request, res: Response) => {
+    const data = adminLojaUpdateSchema.parse(req.body);
+
+    const [existing] = await db.select().from(listings).where(eq(listings.id, req.params.id!)).limit(1);
+    if (!existing) throw new HttpError(404, 'not_found', 'Loja não encontrada');
+    if (existing.tipo !== 'empresa') throw new HttpError(400, 'not_empresa', 'Anúncio não é uma loja');
+
+    const patch: Record<string, unknown> = { atualizadoEm: new Date() };
+    for (const [key, value] of Object.entries(data)) {
+      if (value !== undefined) patch[key] = value;
+    }
+
+    const [updated] = await db
+      .update(listings)
+      .set(patch as never)
+      .where(eq(listings.id, existing.id))
+      .returning();
+
+    await audit(
+      'configuracao',
+      `loja editada pelo admin: ${updated.nome}`,
+      { listingId: updated.id, campos: Object.keys(patch) },
+      req.user!,
+    );
+
+    return res.json({ loja: updated });
+  }),
+);
+
+/** PATCH /admin/lojas/:id/anuncio — liga/desliga a propaganda da loja */
+router.patch(
+  '/lojas/:id/anuncio',
+  asyncHandler(async (req: Request, res: Response) => {
+    const { ativo, meses } = adminAnuncioSchema.parse(req.body);
+
+    const [existing] = await db.select().from(listings).where(eq(listings.id, req.params.id!)).limit(1);
+    if (!existing) throw new HttpError(404, 'not_found', 'Loja não encontrada');
+    if (existing.tipo !== 'empresa') throw new HttpError(400, 'not_empresa', 'Anúncio não é uma loja');
+
+    const anuncioExpiraEm = ativo
+      ? meses
+        ? new Date(Date.now() + meses * 30 * 24 * 60 * 60 * 1000)
+        : null
+      : null;
+
+    const [updated] = await db
+      .update(listings)
+      .set({
+        anuncioAtivo: ativo,
+        anuncioExpiraEm,
+        status: ativo ? (existing.status === 'bloqueado' ? 'bloqueado' : 'ativo') : existing.status,
+        atualizadoEm: new Date(),
+      })
+      .where(eq(listings.id, existing.id))
+      .returning();
+
+    await audit(
+      'configuracao',
+      `propaganda da loja ${ativo ? 'ativada' : 'desativada'}: ${updated.nome}`,
+      { listingId: updated.id, meses: meses ?? null },
+      req.user!,
+    );
+
+    return res.json({ loja: updated });
   }),
 );
 

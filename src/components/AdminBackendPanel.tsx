@@ -12,11 +12,12 @@
 import { useState, useEffect, useCallback } from 'react';
 import {
   LayoutDashboard, Store, Banknote, Settings, ScrollText, RefreshCw, Check, X, Loader2,
-  AlertTriangle, Users, Search,
+  AlertTriangle, Users, Search, Megaphone, Plus, Pencil, Upload,
 } from 'lucide-react';
 import * as api from '../services/api';
+import type { City, ServiceCategory } from '../types.ts';
 
-type Tab = 'dashboard' | 'users' | 'listings' | 'pix' | 'settings' | 'logs';
+type Tab = 'dashboard' | 'users' | 'listings' | 'pix' | 'lojas' | 'settings' | 'logs';
 
 interface DashboardData {
   usersTotal: number;
@@ -173,6 +174,7 @@ export function AdminBackendPanel() {
           <TabButton active={tab==='users'} onClick={()=>setTab('users')} icon={Users} label="Usuários" />
           <TabButton active={tab==='listings'} onClick={()=>setTab('listings')} icon={Store} label="Anúncios" />
           <TabButton active={tab==='pix'} onClick={()=>setTab('pix')} icon={Banknote} label="PIX" />
+          <TabButton active={tab==='lojas'} onClick={()=>setTab('lojas')} icon={Megaphone} label="Lojas & Propaganda" />
           <TabButton active={tab==='settings'} onClick={()=>setTab('settings')} icon={Settings} label="Configurações" />
           <TabButton active={tab==='logs'} onClick={()=>setTab('logs')} icon={ScrollText} label="Logs" />
         </div>
@@ -184,6 +186,7 @@ export function AdminBackendPanel() {
         {tab === 'users' && <UsersTab />}
         {tab === 'listings' && <ListingsTab />}
         {tab === 'pix' && <PixTab />}
+        {tab === 'lojas' && <LojasTab />}
         {tab === 'settings' && <SettingsTab />}
         {tab === 'logs' && <LogsTab />}
       </div>
@@ -763,6 +766,551 @@ function SettingsTab() {
           </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+// ============================================================
+// Tab: Lojas & Propaganda
+// ============================================================
+
+interface LojaForm {
+  nome: string;
+  categoryId: string;
+  cityId: string;
+  bairro: string;
+  whatsapp: string;
+  telefone: string;
+  email: string;
+  endereco: string;
+  descricao: string;
+  site: string;
+  instagram: string;
+  servicos: string;
+  status: 'pendente' | 'ativo' | 'bloqueado';
+  propaganda: boolean;
+  meses: string;
+}
+
+const LOJA_FORM_VAZIO: LojaForm = {
+  nome: '',
+  categoryId: '',
+  cityId: '',
+  bairro: '',
+  whatsapp: '',
+  telefone: '',
+  email: '',
+  endereco: '',
+  descricao: '',
+  site: '',
+  instagram: '',
+  servicos: '',
+  status: 'ativo',
+  propaganda: true,
+  meses: '0',
+};
+
+function LojasTab() {
+  const [lojas, setLojas] = useState<api.AdminLojaRow[]>([]);
+  const [cities, setCities] = useState<City[]>([]);
+  const [categories, setCategories] = useState<ServiceCategory[]>([]);
+  const [price, setPrice] = useState(50);
+  const [precoSalvo, setPrecoSalvo] = useState(false);
+  const [salvandoPreco, setSalvandoPreco] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [modal, setModal] = useState(false);
+  const [editando, setEditando] = useState<api.AdminLojaRow | null>(null);
+  const [form, setForm] = useState<LojaForm>(LOJA_FORM_VAZIO);
+  const [logo, setLogo] = useState<File | null>(null);
+  const [salvando, setSalvando] = useState(false);
+  const [formErro, setFormErro] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [lojasRes, citiesRes, catsRes, settingsRes] = await Promise.all([
+        api.AdminLojasApi.list(),
+        api.CitiesApi.list(),
+        api.CategoriesApi.list(),
+        api.AdminSettingsApi.all(),
+      ]);
+      setLojas(lojasRes.lojas ?? []);
+      setCities(citiesRes.cities ?? []);
+      setCategories(catsRes.categories ?? []);
+      const raw = Number(settingsRes.settings?.lojista_price_monthly?.value);
+      if (Number.isFinite(raw) && raw > 0) setPrice(raw);
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { load(); }, [load]);
+
+  const salvarPreco = async () => {
+    setSalvandoPreco(true);
+    try {
+      await api.AdminSettingsApi.update('lojista_price_monthly', price);
+      setPrecoSalvo(true);
+      window.setTimeout(() => setPrecoSalvo(false), 2500);
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setSalvandoPreco(false);
+    }
+  };
+
+  const resolverBairro = async (cityId: string, nome: string): Promise<string | undefined> => {
+    if (!cityId) return undefined;
+    try {
+      const res = await api.CitiesApi.neighborhoods(cityId);
+      const alvo = nome.trim().toLowerCase();
+      return (res.neighborhoods ?? []).find((n) => n.nome.trim().toLowerCase() === alvo)?.id;
+    } catch {
+      return undefined;
+    }
+  };
+
+  const abrirNova = () => {
+    setEditando(null);
+    setForm({
+      ...LOJA_FORM_VAZIO,
+      categoryId: categories[0]?.id ?? '',
+      cityId: cities[0]?.id ?? '',
+    });
+    setLogo(null);
+    setFormErro(null);
+    setModal(true);
+  };
+
+  const abrirEdicao = (loja: api.AdminLojaRow) => {
+    setEditando(loja);
+    setForm({
+      nome: loja.nome,
+      categoryId: loja.categoryId,
+      cityId: loja.cityId,
+      bairro: '',
+      whatsapp: loja.whatsapp,
+      telefone: loja.telefone ?? '',
+      email: loja.emailPublico ?? loja.email ?? '',
+      endereco: loja.endereco ?? '',
+      descricao: loja.descricao ?? '',
+      site: loja.site ?? '',
+      instagram: loja.instagram ?? '',
+      servicos: (loja.servicos ?? []).join(', '),
+      status: loja.status,
+      propaganda: loja.anuncioAtivo,
+      meses: '0',
+    });
+    setLogo(null);
+    setFormErro(null);
+    setModal(true);
+  };
+
+  const salvar = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSalvando(true);
+    setFormErro(null);
+    try {
+      const payload: api.AdminLojaInput = {
+        nome: form.nome.trim(),
+        categoryId: form.categoryId,
+        cityId: form.cityId,
+        whatsapp: form.whatsapp.trim(),
+        servicos: form.servicos.split(',').map((s) => s.trim()).filter(Boolean),
+        status: form.status,
+      };
+
+      if (form.bairro.trim()) {
+        const bairroId = await resolverBairro(form.cityId, form.bairro);
+        if (bairroId) payload.neighborhoodId = bairroId;
+      }
+      if (form.telefone.trim()) payload.telefone = form.telefone.trim();
+      if (form.email.trim()) payload.email = form.email.trim();
+      if (form.endereco.trim()) payload.endereco = form.endereco.trim();
+      if (form.descricao.trim()) payload.descricao = form.descricao.trim();
+      if (form.site.trim()) payload.site = form.site.trim();
+      if (form.instagram.trim()) payload.instagram = form.instagram.trim();
+
+      let id = editando?.id;
+      if (editando) {
+        await api.AdminLojasApi.update(editando.id, payload);
+      } else {
+        const res = await api.AdminLojasApi.create(payload);
+        id = res.loja.id;
+      }
+
+      if (id) {
+        const meses = Number(form.meses) > 0 ? Number(form.meses) : undefined;
+        await api.AdminLojasApi.setAnuncio(id, form.propaganda, meses);
+        if (logo) await api.ListingsApi.uploadImage(id, logo);
+      }
+
+      setModal(false);
+      await load();
+    } catch (e) {
+      setFormErro(e instanceof Error ? e.message : String(e));
+    } finally {
+      setSalvando(false);
+    }
+  };
+
+  const alternarPropaganda = async (loja: api.AdminLojaRow) => {
+    try {
+      await api.AdminLojasApi.setAnuncio(loja.id, !loja.anuncioAtivo, undefined);
+      await load();
+    } catch (e) {
+      setError(String(e));
+    }
+  };
+
+  const nomeCidade = (id: string) => cities.find((c) => c.id === id)?.nome ?? '—';
+  const nomeCategoria = (id: string) => categories.find((c) => c.id === id)?.nome ?? '—';
+
+  if (loading) return <div className="flex justify-center py-12"><Loader2 className="w-8 h-8 animate-spin text-teal-600" /></div>;
+  if (error) return <ErrorBox msg={error} />;
+
+  return (
+    <div className="space-y-6">
+      {/* Preço da propaganda */}
+      <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 className="text-lg font-semibold text-slate-900 flex items-center gap-2">
+              <Banknote className="w-5 h-5 text-teal-600" /> Valor da propaganda
+            </h2>
+            <p className="text-xs text-slate-500 mt-1">
+              Mensalidade cobrada das lojas que divulgam na plataforma. Aparece no plano
+              &quot;Loja &amp; Comércio Local&quot; e no PIX de mensalidade.
+            </p>
+          </div>
+          <div className="flex items-end gap-3">
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">Valor (R$)</label>
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                value={price}
+                onChange={(e) => setPrice(Number(e.target.value))}
+                className="w-32 px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-teal-500 focus:border-transparent"
+              />
+            </div>
+            <button
+              onClick={salvarPreco}
+              disabled={salvandoPreco}
+              className="px-4 py-2 bg-teal-600 text-white rounded-lg text-sm font-medium hover:bg-teal-700 disabled:opacity-50 flex items-center gap-1"
+            >
+              {salvandoPreco ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
+              Salvar
+            </button>
+          </div>
+        </div>
+        {precoSalvo && <p className="text-xs text-emerald-600 mt-2">✓ Valor da propaganda atualizado</p>}
+      </div>
+
+      {/* Lista de lojas */}
+      <div>
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="text-lg font-semibold text-slate-900">
+            Lojas ({lojas.length}) — {lojas.filter((l) => l.anuncioAtivo).length} em propaganda
+          </h2>
+          <div className="flex items-center gap-3">
+            <button onClick={load} className="text-sm text-teal-600 hover:text-teal-700 flex items-center gap-1">
+              <RefreshCw className="w-4 h-4" /> Atualizar
+            </button>
+            <button
+              onClick={abrirNova}
+              className="px-4 py-2 bg-teal-600 text-white rounded-lg text-sm font-medium hover:bg-teal-700 flex items-center gap-1"
+            >
+              <Plus className="w-4 h-4" /> Nova loja
+            </button>
+          </div>
+        </div>
+
+        {lojas.length === 0 ? (
+          <EmptyState msg="Nenhuma loja cadastrada ainda. Clique em “Nova loja” para colocar uma loja na propaganda." />
+        ) : (
+          <div className="space-y-3">
+            {lojas.map((loja) => (
+              <div key={loja.id} className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+                <div className="flex items-start gap-4">
+                  {loja.imagemUrl ? (
+                    <img src={loja.imagemUrl} alt={loja.nome} className="w-14 h-14 rounded-lg object-cover border border-slate-200" />
+                  ) : (
+                    <div className="w-14 h-14 rounded-lg bg-slate-100 flex items-center justify-center text-slate-400">
+                      <Store className="w-6 h-6" />
+                    </div>
+                  )}
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <p className="font-semibold text-slate-900">{loja.nome}</p>
+                      <StatusBadge status={loja.status} />
+                      {loja.anuncioAtivo && (
+                        <span className="inline-flex px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-700">
+                          Em propaganda
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-slate-500 mt-1">
+                      {nomeCategoria(loja.categoryId)} · {nomeCidade(loja.cityId)}
+                      {loja.endereco ? ` · ${loja.endereco}` : ''}
+                    </p>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      WhatsApp: {loja.whatsapp} · {loja.email}
+                    </p>
+                    <p className="text-xs text-slate-400 mt-0.5">
+                      {loja.visualizacoes} visualizações · {loja.cliquesWhatsapp} cliques no WhatsApp
+                      {loja.anuncioExpiraEm ? ` · propaganda até ${new Date(loja.anuncioExpiraEm).toLocaleDateString('pt-BR')}` : loja.anuncioAtivo ? ' · sem vencimento' : ''}
+                    </p>
+                  </div>
+                  <div className="flex flex-col items-end gap-2">
+                    <label className="inline-flex items-center gap-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={loja.anuncioAtivo}
+                        onChange={() => alternarPropaganda(loja)}
+                        className="w-4 h-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
+                      />
+                      <span className="text-xs text-slate-600">Propaganda</span>
+                    </label>
+                    <button
+                      onClick={() => abrirEdicao(loja)}
+                      className="px-3 py-1.5 text-xs font-medium border border-slate-300 rounded-lg text-slate-700 hover:bg-slate-50 flex items-center gap-1"
+                    >
+                      <Pencil className="w-3 h-3" /> Editar
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Modal cadastro / edição */}
+      {modal && (
+        <div className="fixed inset-0 bg-slate-900/50 flex items-start justify-center p-4 overflow-y-auto z-50">
+          <form onSubmit={salvar} className="bg-white rounded-2xl border border-slate-200 w-full max-w-2xl my-8 shadow-lg">
+            <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+              <h3 className="text-base font-bold text-slate-900">
+                {editando ? `Editar loja — ${editando.nome}` : 'Nova loja para propaganda'}
+              </h3>
+              <button type="button" onClick={() => setModal(false)} className="text-slate-400 hover:text-slate-600">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-4">
+              {formErro && (
+                <div className="md:col-span-2 rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-xs text-red-700">
+                  {formErro}
+                </div>
+              )}
+
+              <div className="md:col-span-2">
+                <label className="block text-xs font-medium text-slate-700 mb-1">Nome da loja *</label>
+                <input
+                  required
+                  value={form.nome}
+                  onChange={(e) => setForm({ ...form, nome: e.target.value })}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                  placeholder="Ex.: Sorocaba Materiais de Construção"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">Categoria *</label>
+                <select
+                  required
+                  value={form.categoryId}
+                  onChange={(e) => setForm({ ...form, categoryId: e.target.value })}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white"
+                >
+                  {categories.map((c) => (
+                    <option key={c.id} value={c.id}>{c.nome}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">Cidade *</label>
+                <select
+                  required
+                  value={form.cityId}
+                  onChange={(e) => setForm({ ...form, cityId: e.target.value })}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white"
+                >
+                  {cities.map((c) => (
+                    <option key={c.id} value={c.id}>{c.nome} / {c.estado}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">Bairro</label>
+                <input
+                  value={form.bairro}
+                  onChange={(e) => setForm({ ...form, bairro: e.target.value })}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                  placeholder="Ex.: Centro"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">WhatsApp *</label>
+                <input
+                  required
+                  value={form.whatsapp}
+                  onChange={(e) => setForm({ ...form, whatsapp: e.target.value })}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                  placeholder="5515999999999"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">Telefone</label>
+                <input
+                  value={form.telefone}
+                  onChange={(e) => setForm({ ...form, telefone: e.target.value })}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">E-mail</label>
+                <input
+                  type="email"
+                  value={form.email}
+                  onChange={(e) => setForm({ ...form, email: e.target.value })}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                />
+              </div>
+
+              <div className="md:col-span-2">
+                <label className="block text-xs font-medium text-slate-700 mb-1">Endereço</label>
+                <input
+                  value={form.endereco}
+                  onChange={(e) => setForm({ ...form, endereco: e.target.value })}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                  placeholder="Rua, número, bairro"
+                />
+              </div>
+
+              <div className="md:col-span-2">
+                <label className="block text-xs font-medium text-slate-700 mb-1">Descrição</label>
+                <textarea
+                  value={form.descricao}
+                  onChange={(e) => setForm({ ...form, descricao: e.target.value })}
+                  rows={3}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                  placeholder="O que a loja oferece, horário de funcionamento..."
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">Serviços / produtos</label>
+                <input
+                  value={form.servicos}
+                  onChange={(e) => setForm({ ...form, servicos: e.target.value })}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                  placeholder="separados por vírgula"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">Instagram</label>
+                <input
+                  value={form.instagram}
+                  onChange={(e) => setForm({ ...form, instagram: e.target.value })}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                  placeholder="@loja"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">Site</label>
+                <input
+                  value={form.site}
+                  onChange={(e) => setForm({ ...form, site: e.target.value })}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                  placeholder="https://loja.com.br"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">Status</label>
+                <select
+                  value={form.status}
+                  onChange={(e) => setForm({ ...form, status: e.target.value as LojaForm['status'] })}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white"
+                >
+                  <option value="ativo">Ativo</option>
+                  <option value="pendente">Pendente</option>
+                  <option value="bloqueado">Bloqueado</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">Logotipo</label>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => setLogo(e.target.files?.[0] ?? null)}
+                  className="w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-xs file:font-medium"
+                />
+                <p className="text-[11px] text-slate-400 mt-1">jpg, png ou webp até 5MB</p>
+              </div>
+
+              <div className="md:col-span-2 rounded-lg bg-amber-50 border border-amber-200 p-3 space-y-2">
+                <label className="inline-flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.propaganda}
+                    onChange={(e) => setForm({ ...form, propaganda: e.target.checked })}
+                    className="w-4 h-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
+                  />
+                  <span className="text-sm font-medium text-amber-900">Divulgar esta loja na propaganda</span>
+                </label>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Duração da propaganda (meses) — 0 = sem vencimento
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    max="24"
+                    value={form.meses}
+                    onChange={(e) => setForm({ ...form, meses: e.target.value })}
+                    className="w-28 px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="px-6 py-4 border-t border-slate-200 flex items-center justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setModal(false)}
+                className="px-4 py-2 text-sm font-medium border border-slate-300 rounded-lg text-slate-700 hover:bg-slate-50"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={salvando}
+                className="px-4 py-2 bg-teal-600 text-white rounded-lg text-sm font-medium hover:bg-teal-700 disabled:opacity-50 flex items-center gap-1"
+              >
+                {salvando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
+                {editando ? 'Salvar loja' : 'Cadastrar loja'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

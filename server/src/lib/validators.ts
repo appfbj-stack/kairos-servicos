@@ -166,6 +166,36 @@ export const adminUpdateUserStatusSchema = z.object({
 
 export type AdminUpdateListingStatusInput = z.infer<typeof adminUpdateListingStatusSchema>;
 
+// ===== Admin: lojas (propaganda) =====
+
+export const adminLojaSchema = z.object({
+  nome: z.string().min(2).max(200),
+  categoryId: z.string().uuid(),
+  cityId: z.string().uuid(),
+  neighborhoodId: z.string().uuid().optional(),
+  whatsapp: z.string().min(8).max(20),
+  telefone: z.string().min(8).max(20).optional(),
+  email: z.string().email().max(200).optional(),
+  endereco: z.string().max(300).optional(),
+  descricao: z.string().max(2000).optional(),
+  site: z.string().url().max(300).optional(),
+  instagram: z.string().max(80).optional(),
+  servicos: z.array(z.string()).default([]),
+  status: z.enum(['pendente', 'ativo', 'bloqueado']).default('ativo'),
+});
+
+export const adminLojaUpdateSchema = adminLojaSchema.partial();
+
+export const adminAnuncioSchema = z.object({
+  ativo: z.boolean(),
+  /** meses de propaganda; ausente = sem vencimento */
+  meses: z.number().int().min(1).max(24).optional(),
+});
+
+export type AdminLojaInput = z.infer<typeof adminLojaSchema>;
+export type AdminLojaUpdateInput = z.infer<typeof adminLojaUpdateSchema>;
+export type AdminAnuncioInput = z.infer<typeof adminAnuncioSchema>;
+
 // ===== Settings =====
 
 export const settingsKeys = [

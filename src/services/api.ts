@@ -204,6 +204,75 @@ export const AdminApi = {
   confirmPix: (id: string) => request<{ ok: true }>('PATCH', `/admin/pix/${id}/confirm`),
 };
 
+// ===== Admin: lojas (propaganda) =====
+
+export interface AdminLojaRow {
+  id: string;
+  nome: string;
+  imagemUrl: string | null;
+  descricao: string | null;
+  whatsapp: string;
+  telefone: string | null;
+  emailPublico: string | null;
+  site: string | null;
+  instagram: string | null;
+  servicos: string[];
+  endereco: string | null;
+  cityId: string;
+  neighborhoodId: string | null;
+  categoryId: string;
+  status: 'pendente' | 'ativo' | 'bloqueado';
+  anuncioAtivo: boolean;
+  anuncioExpiraEm: string | null;
+  visualizacoes: number;
+  cliquesWhatsapp: number;
+  userId: string;
+  email: string;
+  criadoEm: string;
+}
+
+export interface AdminLojaInput {
+  nome: string;
+  categoryId: string;
+  cityId: string;
+  neighborhoodId?: string;
+  whatsapp: string;
+  telefone?: string;
+  email?: string;
+  endereco?: string;
+  descricao?: string;
+  site?: string;
+  instagram?: string;
+  servicos?: string[];
+  status?: 'pendente' | 'ativo' | 'bloqueado';
+}
+
+export const AdminLojasApi = {
+  list: () => request<{ lojas: AdminLojaRow[] }>('GET', '/admin/lojas'),
+  create: (data: AdminLojaInput) =>
+    request<{ loja: AdminLojaRow; usuario: { id: string; email: string; senhaTemporaria: string } }>(
+      'POST',
+      '/admin/lojas',
+      data,
+    ),
+  update: (id: string, data: Partial<AdminLojaInput>) =>
+    request<{ loja: AdminLojaRow }>('PATCH', `/admin/lojas/${id}`, data),
+  setAnuncio: (id: string, ativo: boolean, meses?: number) =>
+    request<{ loja: AdminLojaRow }>('PATCH', `/admin/lojas/${id}/anuncio`, { ativo, meses }),
+};
+
+// ===== Admin: settings =====
+
+export const AdminSettingsApi = {
+  all: () =>
+    request<{ settings: Record<string, { value: unknown; descricao: string | null }> }>(
+      'GET',
+      '/admin/settings',
+    ),
+  update: (key: string, value: unknown) =>
+    request<{ setting: { key: string; value: unknown } }>('PATCH', '/admin/settings', { key, value }),
+};
+
 // ===== Settings (públicas) =====
 export const SettingsApi = {
   public: () => request<{ settings: Record<string, unknown> }>('GET', '/settings/public'),
