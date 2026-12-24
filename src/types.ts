@@ -279,6 +279,8 @@ export interface Listing {
   visualizacoes: number;
   cliquesWhatsapp: number;
   cliquesTelefone: number;
+  notaMedia?: string | number | null;
+  totalAvaliacoes?: number | null;
   criadoEm: string;
   atualizadoEm: string;
 }

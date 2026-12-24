@@ -30,7 +30,7 @@ const DEFAULT_AUTO_BLOCK = {
 const createReviewSchema = z.object({
   listingId: z.string().uuid('Profissional inválido'),
   requestId: z.string().uuid().optional().nullable(),
-  targetType: z.enum(['listing', 'cliente']).optional().default('listing'),
+  targetType: z.enum(['listing']).optional().default('listing'),
   nota: z.number().int().min(1).max(5),
   notaValor: z.number().int().min(1).max(5).optional(),
   notaQualidade: z.number().int().min(1).max(5).optional(),
@@ -312,10 +312,12 @@ router.patch(
       });
 
     await db.insert(auditLogs).values({
-      userId: req.user!.id,
+      tipo: 'configuracao',
       acao: 'config_bloqueio_avaliacoes',
-      entidade: 'settings',
+      usuarioId: req.user!.id,
+      usuarioNome: req.user!.nome,
       detalhes: next,
+      ip: req.ip,
     });
 
     return res.json({ configBloqueioAutomatico: next });

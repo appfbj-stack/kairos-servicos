@@ -26,6 +26,7 @@ interface ProfessionalProfileModalProps {
   distanceKm?: number | null;
   onClose: () => void;
   onRequestService: (professional: Professional) => void;
+  onRateProfessional?: (professional: Professional) => void;
 }
 
 export const ProfessionalProfileModal: React.FC<ProfessionalProfileModalProps> = ({

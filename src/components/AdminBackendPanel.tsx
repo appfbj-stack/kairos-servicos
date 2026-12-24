@@ -15,6 +15,7 @@ import {
   AlertTriangle, Users, Search, Megaphone, Plus, Pencil, Upload,
 } from 'lucide-react';
 import * as api from '../services/api';
+import { AdminApi, ReviewsApi, type ApiReview, type AutoBlockConfig } from '../services/api';
 import type { City, ServiceCategory } from '../types.ts';
 
 type Tab = 'dashboard' | 'users' | 'listings' | 'reviews' | 'pix' | 'lojas' | 'settings' | 'logs';

@@ -1646,7 +1646,7 @@ export default function App() {
           }}
           onRateProfessional={(pro) => {
             setSelectedProForModal(null);
-            handleOpenReviewModal(pro.id, pro.nome, pro.especialidade || 'Serviço contratado');
+            handleOpenReviewModal(pro.id, pro.nome, pro.tituloProfissional || pro.servicos?.[0] || 'Serviço contratado');
           }}
         />
       )}
