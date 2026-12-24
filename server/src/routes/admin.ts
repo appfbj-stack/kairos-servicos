@@ -20,7 +20,7 @@ import bcrypt from 'bcryptjs';
 import { eq, and, desc, sql, ne } from 'drizzle-orm';
 import { db } from '../db/client.ts';
 import { users, listings, pixTransactions, auditLogs, serviceRequests } from '../db/schema.ts';
-import { asyncHandler, HttpError } from '../middleware/error.ts';
+import { asyncHandler, assertUuid, HttpError } from '../middleware/error.ts';
 import { requireAuth, requireRole } from '../middleware/auth.ts';
 import {
   adminAnuncioSchema,
@@ -28,6 +28,7 @@ import {
   adminLojaUpdateSchema,
   adminUpdateListingStatusSchema,
   adminUpdateUserStatusSchema,
+  listingStatusSchema,
 } from '../lib/validators.ts';
 import { logger } from '../lib/logger.ts';
 
@@ -84,11 +85,11 @@ router.get(
 router.get(
   '/listings',
   asyncHandler(async (req: Request, res: Response) => {
-    const status = (req.query.status as string) ?? 'pendente';
+    const status = listingStatusSchema.parse(req.query.status ?? 'pendente');
     const rows = await db
       .select()
       .from(listings)
-      .where(eq(listings.status, status as 'pendente' | 'ativo' | 'bloqueado'))
+      .where(eq(listings.status, status))
       .orderBy(desc(listings.criadoEm))
       .limit(100);
     return res.json({ listings: rows });
@@ -99,9 +100,10 @@ router.get(
 router.patch(
   '/listings/:id/status',
   asyncHandler(async (req: Request, res: Response) => {
+    const listingId = assertUuid(req.params.id, 'Anúncio');
     const { status, motivo } = adminUpdateListingStatusSchema.parse(req.body);
 
-    const [existing] = await db.select().from(listings).where(eq(listings.id, req.params.id!)).limit(1);
+    const [existing] = await db.select().from(listings).where(eq(listings.id, listingId)).limit(1);
     if (!existing) throw new HttpError(404, 'not_found');
 
     const [updated] = await db.update(listings)
@@ -110,7 +112,7 @@ router.patch(
         motivoStatus: motivo ?? null,
         atualizadoEm: new Date(),
       })
-      .where(eq(listings.id, req.params.id!))
+      .where(eq(listings.id, existing.id))
       .returning();
 
     await audit(
@@ -153,11 +155,12 @@ router.get(
 router.patch(
   '/users/:id/status',
   asyncHandler(async (req: Request, res: Response) => {
+    const userId = assertUuid(req.params.id, 'Usuário');
     const { ativo } = adminUpdateUserStatusSchema.parse(req.body);
 
     const [updated] = await db.update(users)
       .set({ ativo, atualizadoEm: new Date() })
-      .where(eq(users.id, req.params.id!))
+      .where(eq(users.id, userId))
       .returning({
         id: users.id,
         nome: users.nome,
@@ -198,17 +201,18 @@ router.get(
 router.patch(
   '/pix/:id/confirm',
   asyncHandler(async (req: Request, res: Response) => {
-    const [tx] = await db.select().from(pixTransactions).where(eq(pixTransactions.id, req.params.id!)).limit(1);
-    if (!tx) throw new HttpError(404, 'not_found');
-    if (tx.status !== 'pendente') {
-      throw new HttpError(400, 'already_processed', `Transação já está '${tx.status}'`);
-    }
+    const pixId = assertUuid(req.params.id, 'Transação PIX');
 
-    await db.transaction(async (dbTx) => {
-      // Marca transação como concluída
-      await dbTx.update(pixTransactions)
+    const confirmedTx = await db.transaction(async (dbTx) => {
+      // Marca transação como concluída atomicamente (evita crédito em dobro)
+      const [tx] = await dbTx.update(pixTransactions)
         .set({ status: 'concluido', pagoEm: new Date() })
-        .where(eq(pixTransactions.id, tx.id));
+        .where(and(eq(pixTransactions.id, pixId), eq(pixTransactions.status, 'pendente')))
+        .returning();
+
+      if (!tx) {
+        throw new HttpError(400, 'already_processed', 'Transação já processada ou inexistente');
+      }
 
       // Libera créditos/anuncio no listing
       if (tx.listingId) {
@@ -229,16 +233,18 @@ router.patch(
             .where(eq(listings.id, tx.listingId));
         }
       }
+
+      return tx;
     });
 
     await audit(
       'pagamento',
       'pix confirmado',
-      { txid: tx.txid, valor: tx.valor, tipo: tx.tipo },
+      { txid: confirmedTx.txid, valor: confirmedTx.valor, tipo: confirmedTx.tipo },
       req.user!,
     );
 
-    logger.info({ txid: tx.txid, valor: tx.valor }, 'PIX confirmado pelo admin');
+    logger.info({ txid: confirmedTx.txid, valor: confirmedTx.valor }, 'PIX confirmado pelo admin');
 
     return res.json({ ok: true, message: 'Pagamento confirmado, créditos/anuncio liberados' });
   }),
@@ -342,6 +348,7 @@ router.post(
         role: 'empresa',
         cityId: data.cityId,
         neighborhoodId: data.neighborhoodId ?? null,
+        bairroTexto: data.bairroTexto?.trim() || null,
       })
       .returning();
 
@@ -355,9 +362,10 @@ router.post(
         descricao: data.descricao ?? null,
         whatsapp: data.whatsapp,
         telefone: data.telefone ?? data.whatsapp,
-        emailPublico: data.email ?? null,
+        emailPublico: data.emailPublico ?? data.email ?? null,
         cityId: data.cityId,
         neighborhoodId: data.neighborhoodId ?? null,
+        bairroTexto: data.bairroTexto?.trim() || null,
         endereco: data.endereco ?? null,
         site: data.site ?? null,
         instagram: data.instagram ?? null,
@@ -386,15 +394,18 @@ router.post(
 router.patch(
   '/lojas/:id',
   asyncHandler(async (req: Request, res: Response) => {
+    const lojaId = assertUuid(req.params.id, 'Loja');
     const data = adminLojaUpdateSchema.parse(req.body);
 
-    const [existing] = await db.select().from(listings).where(eq(listings.id, req.params.id!)).limit(1);
+    const [existing] = await db.select().from(listings).where(eq(listings.id, lojaId)).limit(1);
     if (!existing) throw new HttpError(404, 'not_found', 'Loja não encontrada');
     if (existing.tipo !== 'empresa') throw new HttpError(400, 'not_empresa', 'Anúncio não é uma loja');
 
     const patch: Record<string, unknown> = { atualizadoEm: new Date() };
     for (const [key, value] of Object.entries(data)) {
-      if (value !== undefined) patch[key] = value;
+      if (value !== undefined) {
+        patch[key] = key === 'bairroTexto' && typeof value === 'string' ? value.trim() || null : value;
+      }
     }
 
     const [updated] = await db
@@ -418,9 +429,10 @@ router.patch(
 router.patch(
   '/lojas/:id/anuncio',
   asyncHandler(async (req: Request, res: Response) => {
+    const lojaId = assertUuid(req.params.id, 'Loja');
     const { ativo, meses } = adminAnuncioSchema.parse(req.body);
 
-    const [existing] = await db.select().from(listings).where(eq(listings.id, req.params.id!)).limit(1);
+    const [existing] = await db.select().from(listings).where(eq(listings.id, lojaId)).limit(1);
     if (!existing) throw new HttpError(404, 'not_found', 'Loja não encontrada');
     if (existing.tipo !== 'empresa') throw new HttpError(400, 'not_empresa', 'Anúncio não é uma loja');
 

@@ -16,12 +16,13 @@ import multer from 'multer';
 import { eq, and, sql, or, ilike, desc, asc, getTableColumns, type SQL } from 'drizzle-orm';
 import { db } from '../db/client.ts';
 import { listings, cities, neighborhoods, type Listing } from '../db/schema.ts';
-import { asyncHandler, HttpError } from '../middleware/error.ts';
+import { asyncHandler, assertUuid, HttpError } from '../middleware/error.ts';
 import { requireAuth } from '../middleware/auth.ts';
 import {
   createListingSchema,
   updateListingSchema,
   searchListingsSchema,
+  isValidImageBuffer,
 } from '../lib/validators.ts';
 import { uploadFile, deleteFile, FOLDERS } from '../services/storage.ts';
 import { logger } from '../lib/logger.ts';
@@ -142,7 +143,8 @@ router.get(
 router.get(
   '/:id',
   asyncHandler(async (req: Request, res: Response) => {
-    const [row] = await db.select().from(listings).where(eq(listings.id, req.params.id!)).limit(1);
+    const listingId = assertUuid(req.params.id, 'Anúncio');
+    const [row] = await db.select().from(listings).where(eq(listings.id, listingId)).limit(1);
     if (!row) throw new HttpError(404, 'not_found', 'Anúncio não encontrado');
 
     const isOwnerOrAdmin = req.user?.id === row.userId || req.user?.role === 'admin';
@@ -206,9 +208,10 @@ router.patch(
   '/:id',
   requireAuth,
   asyncHandler(async (req: Request, res: Response) => {
+    const listingId = assertUuid(req.params.id, 'Anúncio');
     const data = updateListingSchema.parse(req.body);
 
-    const [existing] = await db.select().from(listings).where(eq(listings.id, req.params.id!)).limit(1);
+    const [existing] = await db.select().from(listings).where(eq(listings.id, listingId)).limit(1);
     if (!existing) throw new HttpError(404, 'not_found', 'Anúncio não encontrado');
 
     if (existing.userId !== req.user!.id && req.user!.role !== 'admin') {
@@ -223,7 +226,7 @@ router.patch(
         ...(longitude !== undefined ? { longitude: longitude.toString() } : {}),
         atualizadoEm: new Date(),
       })
-      .where(eq(listings.id, req.params.id!))
+      .where(eq(listings.id, existing.id))
       .returning();
 
     return res.json({ listing: updated });
@@ -235,7 +238,8 @@ router.delete(
   '/:id',
   requireAuth,
   asyncHandler(async (req: Request, res: Response) => {
-    const [existing] = await db.select().from(listings).where(eq(listings.id, req.params.id!)).limit(1);
+    const listingId = assertUuid(req.params.id, 'Anúncio');
+    const [existing] = await db.select().from(listings).where(eq(listings.id, listingId)).limit(1);
     if (!existing) throw new HttpError(404, 'not_found', 'Anúncio não encontrado');
 
     if (existing.userId !== req.user!.id && req.user!.role !== 'admin') {
@@ -248,7 +252,7 @@ router.delete(
         logger.warn({ err, listingId: existing.id }, 'falha ao deletar imagem'));
     }
 
-    await db.delete(listings).where(eq(listings.id, req.params.id!));
+    await db.delete(listings).where(eq(listings.id, existing.id));
     return res.json({ ok: true });
   }),
 );
@@ -259,9 +263,13 @@ router.post(
   requireAuth,
   upload.single('imagem'),
   asyncHandler(async (req: Request, res: Response) => {
+    const listingId = assertUuid(req.params.id, 'Anúncio');
     if (!req.file) throw new HttpError(400, 'no_file', 'Arquivo não enviado');
+    if (!isValidImageBuffer(req.file.buffer, req.file.mimetype)) {
+      throw new HttpError(400, 'invalid_image_content', 'Arquivo de imagem inválido ou corrompido');
+    }
 
-    const [existing] = await db.select().from(listings).where(eq(listings.id, req.params.id!)).limit(1);
+    const [existing] = await db.select().from(listings).where(eq(listings.id, listingId)).limit(1);
     if (!existing) throw new HttpError(404, 'not_found', 'Anúncio não encontrado');
 
     if (existing.userId !== req.user!.id && req.user!.role !== 'admin') {
@@ -282,7 +290,7 @@ router.post(
 
     const [updated] = await db.update(listings)
       .set({ imagemUrl: url, atualizadoEm: new Date() })
-      .where(eq(listings.id, req.params.id!))
+      .where(eq(listings.id, existing.id))
       .returning();
 
     return res.json({ listing: updated, imagemUrl: url });
@@ -294,7 +302,8 @@ router.delete(
   '/:id/imagem',
   requireAuth,
   asyncHandler(async (req: Request, res: Response) => {
-    const [existing] = await db.select().from(listings).where(eq(listings.id, req.params.id!)).limit(1);
+    const listingId = assertUuid(req.params.id, 'Anúncio');
+    const [existing] = await db.select().from(listings).where(eq(listings.id, listingId)).limit(1);
     if (!existing) throw new HttpError(404, 'not_found');
     if (existing.userId !== req.user!.id && req.user!.role !== 'admin') {
       throw new HttpError(403, 'forbidden');
@@ -306,7 +315,7 @@ router.delete(
 
     const [updated] = await db.update(listings)
       .set({ imagemUrl: null, atualizadoEm: new Date() })
-      .where(eq(listings.id, req.params.id!))
+      .where(eq(listings.id, existing.id))
       .returning();
 
     return res.json({ listing: updated });
@@ -317,6 +326,7 @@ router.delete(
 router.post(
   '/:id/click',
   asyncHandler(async (req: Request, res: Response) => {
+    const listingId = assertUuid(req.params.id, 'Anúncio');
     const tipo = (req.body?.tipo as string) ?? 'whatsapp';
     if (!['whatsapp', 'telefone'].includes(tipo)) {
       throw new HttpError(400, 'invalid_tipo', 'tipo deve ser whatsapp ou telefone');
@@ -325,11 +335,11 @@ router.post(
     if (tipo === 'whatsapp') {
       await db.update(listings)
         .set({ cliquesWhatsapp: sql`${listings.cliquesWhatsapp} + 1` })
-        .where(eq(listings.id, req.params.id!));
+        .where(eq(listings.id, listingId));
     } else {
       await db.update(listings)
         .set({ cliquesTelefone: sql`${listings.cliquesTelefone} + 1` })
-        .where(eq(listings.id, req.params.id!));
+        .where(eq(listings.id, listingId));
     }
 
     return res.json({ ok: true });

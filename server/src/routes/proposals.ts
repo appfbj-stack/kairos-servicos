@@ -12,7 +12,7 @@ import { Router, type Request, type Response } from 'express';
 import { eq, and, desc, sql } from 'drizzle-orm';
 import { db } from '../db/client.ts';
 import { serviceProposals, serviceRequests, listings } from '../db/schema.ts';
-import { asyncHandler, HttpError } from '../middleware/error.ts';
+import { asyncHandler, assertUuid, HttpError } from '../middleware/error.ts';
 import { requireAuth } from '../middleware/auth.ts';
 import { createProposalSchema } from '../lib/validators.ts';
 import { logger } from '../lib/logger.ts';
@@ -52,8 +52,8 @@ router.post(
       throw new HttpError(402, 'no_credits', 'Você não tem créditos. Compre um pacote pra captar este pedido.');
     }
 
-    // Verifica que pediu na mesma categoria/cidade (consistência)
-    if (me.categoryId !== request.categoryId || me.cityId !== request.cityId) {
+    // Verifica que pediu na mesma categoria/cidade (ou atende cidades vizinhas)
+    if (me.categoryId !== request.categoryId || (!me.atendeCidadesVizinhas && me.cityId !== request.cityId)) {
       throw new HttpError(400, 'mismatch', 'Seu anúncio não cobre essa categoria/cidade');
     }
 
@@ -95,7 +95,8 @@ router.get(
   '/by-request/:id',
   requireAuth,
   asyncHandler(async (req: Request, res: Response) => {
-    const [request] = await db.select().from(serviceRequests).where(eq(serviceRequests.id, req.params.id!)).limit(1);
+    const requestId = assertUuid(req.params.id, 'Pedido');
+    const [request] = await db.select().from(serviceRequests).where(eq(serviceRequests.id, requestId)).limit(1);
     if (!request) throw new HttpError(404, 'no_request');
 
     if (request.clienteId !== req.user!.id && req.user!.role !== 'admin') {
@@ -105,7 +106,7 @@ router.get(
     const rows = await db
       .select()
       .from(serviceProposals)
-      .where(eq(serviceProposals.requestId, req.params.id!))
+      .where(eq(serviceProposals.requestId, requestId))
       .orderBy(desc(serviceProposals.criadoEm));
 
     return res.json({ proposals: rows });
@@ -130,12 +131,13 @@ router.get(
   }),
 );
 
-/** PATCH /proposals/:id/cancel — profissional desiste (devolve crédito) */
+/** PATCH /proposals/:id/cancel — profissional desiste (sem devolução de crédito pois contato já foi liberado) */
 router.patch(
   '/:id/cancel',
   requireAuth,
   asyncHandler(async (req: Request, res: Response) => {
-    const [proposal] = await db.select().from(serviceProposals).where(eq(serviceProposals.id, req.params.id!)).limit(1);
+    const proposalId = assertUuid(req.params.id, 'Proposta');
+    const [proposal] = await db.select().from(serviceProposals).where(eq(serviceProposals.id, proposalId)).limit(1);
     if (!proposal) throw new HttpError(404, 'not_found');
 
     const [ownerListing] = await db.select({ userId: listings.userId }).from(listings).where(eq(listings.id, proposal.listingId)).limit(1);
@@ -143,23 +145,18 @@ router.patch(
       throw new HttpError(403, 'forbidden');
     }
 
-    if (proposal.status !== 'enviado') {
-      throw new HttpError(400, 'cannot_cancel', `Proposta já está '${proposal.status}'`);
-    }
-
     await db.transaction(async (tx) => {
-      await tx.update(serviceProposals)
-        .set({ status: 'cancelado', creditoConsumido: false })
-        .where(eq(serviceProposals.id, proposal.id));
+      const updated = await tx.update(serviceProposals)
+        .set({ status: 'cancelado' })
+        .where(and(eq(serviceProposals.id, proposal.id), eq(serviceProposals.status, 'enviado')))
+        .returning({ id: serviceProposals.id });
 
-      if (proposal.creditoConsumido) {
-        await tx.update(listings)
-          .set({ creditos: sql`${listings.creditos} + 1` })
-          .where(eq(listings.id, proposal.listingId));
+      if (updated.length === 0) {
+        throw new HttpError(400, 'cannot_cancel', `Proposta não pode ser cancelada no status atual`);
       }
     });
 
-    return res.json({ ok: true, message: 'Crédito devolvido' });
+    return res.json({ ok: true, message: 'Proposta cancelada' });
   }),
 );
 
@@ -168,7 +165,8 @@ router.patch(
   '/:id/accept',
   requireAuth,
   asyncHandler(async (req: Request, res: Response) => {
-    const [proposal] = await db.select().from(serviceProposals).where(eq(serviceProposals.id, req.params.id!)).limit(1);
+    const proposalId = assertUuid(req.params.id, 'Proposta');
+    const [proposal] = await db.select().from(serviceProposals).where(eq(serviceProposals.id, proposalId)).limit(1);
     if (!proposal) throw new HttpError(404, 'not_found');
 
     const [request] = await db.select().from(serviceRequests).where(eq(serviceRequests.id, proposal.requestId)).limit(1);
@@ -178,21 +176,23 @@ router.patch(
       throw new HttpError(403, 'forbidden');
     }
 
-    if (proposal.status !== 'enviado') {
-      throw new HttpError(400, 'cannot_accept', `Proposta já está '${proposal.status}'`);
-    }
-
     await db.transaction(async (tx) => {
-      // Marca proposta como aceita
-      await tx.update(serviceProposals)
+      // Marca proposta como aceita atomicamente (protege contra race condition)
+      const accepted = await tx.update(serviceProposals)
         .set({ status: 'aceito' })
-        .where(eq(serviceProposals.id, proposal.id));
+        .where(and(eq(serviceProposals.id, proposal.id), eq(serviceProposals.status, 'enviado')))
+        .returning({ id: serviceProposals.id });
 
-      // Marca as outras como recusadas
+      if (accepted.length === 0) {
+        throw new HttpError(400, 'cannot_accept', 'Proposta já foi processada');
+      }
+
+      // Marca apenas as outras propostas ainda 'enviado' como recusadas
       await tx.update(serviceProposals)
         .set({ status: 'recusado' })
         .where(and(
           eq(serviceProposals.requestId, proposal.requestId),
+          eq(serviceProposals.status, 'enviado'),
           sql`${serviceProposals.id} != ${proposal.id}`,
         ));
 
@@ -205,21 +205,20 @@ router.patch(
         })
         .where(eq(serviceRequests.id, proposal.requestId));
 
-      // Devolve crédito das propostas recusadas (que tinham consumido)
-      const recusadas = await tx.select().from(serviceProposals)
+      // Devolve crédito das propostas recusadas atomicamente
+      const refunded = await tx.update(serviceProposals)
+        .set({ creditoConsumido: false })
         .where(and(
           eq(serviceProposals.requestId, proposal.requestId),
           eq(serviceProposals.status, 'recusado'),
           eq(serviceProposals.creditoConsumido, true),
-        ));
+        ))
+        .returning({ listingId: serviceProposals.listingId });
 
-      for (const r of recusadas) {
+      for (const r of refunded) {
         await tx.update(listings)
           .set({ creditos: sql`${listings.creditos} + 1` })
           .where(eq(listings.id, r.listingId));
-        await tx.update(serviceProposals)
-          .set({ creditoConsumido: false })
-          .where(eq(serviceProposals.id, r.id));
       }
     });
 
@@ -232,7 +231,8 @@ router.patch(
   '/:id/refuse',
   requireAuth,
   asyncHandler(async (req: Request, res: Response) => {
-    const [proposal] = await db.select().from(serviceProposals).where(eq(serviceProposals.id, req.params.id!)).limit(1);
+    const proposalId = assertUuid(req.params.id, 'Proposta');
+    const [proposal] = await db.select().from(serviceProposals).where(eq(serviceProposals.id, proposalId)).limit(1);
     if (!proposal) throw new HttpError(404, 'not_found');
 
     const [request] = await db.select().from(serviceRequests).where(eq(serviceRequests.id, proposal.requestId)).limit(1);
@@ -242,22 +242,25 @@ router.patch(
       throw new HttpError(403, 'forbidden');
     }
 
-    if (proposal.status !== 'enviado') {
-      throw new HttpError(400, 'cannot_refuse');
-    }
-
     await db.transaction(async (tx) => {
-      await tx.update(serviceProposals)
+      const updated = await tx.update(serviceProposals)
         .set({ status: 'recusado' })
-        .where(eq(serviceProposals.id, proposal.id));
+        .where(and(eq(serviceProposals.id, proposal.id), eq(serviceProposals.status, 'enviado')))
+        .returning({ id: serviceProposals.id });
 
-      if (proposal.creditoConsumido) {
+      if (updated.length === 0) {
+        throw new HttpError(400, 'cannot_refuse');
+      }
+
+      const refunded = await tx.update(serviceProposals)
+        .set({ creditoConsumido: false })
+        .where(and(eq(serviceProposals.id, proposal.id), eq(serviceProposals.creditoConsumido, true)))
+        .returning({ listingId: serviceProposals.listingId });
+
+      if (refunded.length > 0) {
         await tx.update(listings)
           .set({ creditos: sql`${listings.creditos} + 1` })
-          .where(eq(listings.id, proposal.listingId));
-        await tx.update(serviceProposals)
-          .set({ creditoConsumido: false })
-          .where(eq(serviceProposals.id, proposal.id));
+          .where(eq(listings.id, refunded[0]!.listingId));
       }
     });
 

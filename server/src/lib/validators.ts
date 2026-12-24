@@ -8,9 +8,41 @@ import { z } from 'zod';
 export const userRoleSchema = z.enum(['cliente', 'profissional', 'empresa', 'admin']);
 export const publicRegisterRoleSchema = z.enum(['cliente', 'profissional', 'empresa']);
 
+export const uuidSchema = z.string().uuid('ID inválido');
+
+export function isValidImageBuffer(buffer: Buffer, mimetype: string): boolean {
+  if (!buffer || buffer.length < 12) return false;
+  const mime = mimetype.toLowerCase();
+  if (mime === 'image/jpeg' || mime === 'image/jpg') {
+    return buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  }
+  if (mime === 'image/png') {
+    return (
+      buffer[0] === 0x89 &&
+      buffer[1] === 0x50 &&
+      buffer[2] === 0x4e &&
+      buffer[3] === 0x47 &&
+      buffer[4] === 0x0d &&
+      buffer[5] === 0x0a &&
+      buffer[6] === 0x1a &&
+      buffer[7] === 0x0a
+    );
+  }
+  if (mime === 'image/gif') {
+    const header = buffer.subarray(0, 6).toString('ascii');
+    return header === 'GIF87a' || header === 'GIF89a';
+  }
+  if (mime === 'image/webp') {
+    const riff = buffer.subarray(0, 4).toString('ascii');
+    const webp = buffer.subarray(8, 12).toString('ascii');
+    return riff === 'RIFF' && webp === 'WEBP';
+  }
+  return false;
+}
+
 export const registerSchema = z.object({
   nome: z.string().min(2).max(200),
-  email: z.string().email().max(200),
+  email: z.string().trim().toLowerCase().email().max(200),
   password: z.string().min(8).max(100),
   telefone: z.string().min(8).max(20).optional(),
   role: publicRegisterRoleSchema.default('cliente'),
@@ -20,7 +52,7 @@ export const registerSchema = z.object({
 });
 
 export const loginSchema = z.object({
-  email: z.string().email(),
+  email: z.string().trim().toLowerCase().email(),
   password: z.string().min(1),
 });
 
@@ -83,7 +115,7 @@ export const createListingSchema = z.object({
   servicos: z.array(z.string()).default([]),
 });
 
-export const updateListingSchema = createListingSchema.partial();
+export const updateListingSchema = createListingSchema.omit({ tipo: true }).partial();
 
 export const searchListingsSchema = z.object({
   tipo: listingTypeSchema.optional(),
@@ -178,9 +210,11 @@ export const adminLojaSchema = z.object({
   categoryId: z.string().uuid(),
   cityId: z.string().uuid(),
   neighborhoodId: z.string().uuid().optional(),
+  bairroTexto: z.string().max(120).optional(),
   whatsapp: z.string().min(8).max(20),
   telefone: z.string().min(8).max(20).optional(),
-  email: z.string().email().max(200).optional(),
+  email: z.string().trim().toLowerCase().email().max(200).optional(),
+  emailPublico: z.string().trim().toLowerCase().email().max(200).optional(),
   endereco: z.string().max(300).optional(),
   descricao: z.string().max(2000).optional(),
   site: z.string().url().max(300).optional(),
@@ -189,7 +223,7 @@ export const adminLojaSchema = z.object({
   status: z.enum(['pendente', 'ativo', 'bloqueado']).default('ativo'),
 });
 
-export const adminLojaUpdateSchema = adminLojaSchema.partial();
+export const adminLojaUpdateSchema = adminLojaSchema.omit({ email: true }).partial();
 
 export const adminAnuncioSchema = z.object({
   ativo: z.boolean(),

@@ -15,7 +15,7 @@ import { z } from 'zod';
 import { eq, and, desc, sql } from 'drizzle-orm';
 import { db } from '../db/client.ts';
 import { reviews, listings, settings, auditLogs } from '../db/schema.ts';
-import { asyncHandler, HttpError } from '../middleware/error.ts';
+import { asyncHandler, assertUuid, HttpError } from '../middleware/error.ts';
 import { requireAuth, requireRole } from '../middleware/auth.ts';
 
 const router = Router();
@@ -130,7 +130,9 @@ function serializeReview(r: typeof reviews.$inferSelect, listingNome?: string, l
 router.get(
   '/',
   asyncHandler(async (req: Request, res: Response) => {
-    const listingId = typeof req.query.listingId === 'string' ? req.query.listingId : undefined;
+    const listingId = req.query.listingId !== undefined
+      ? assertUuid(typeof req.query.listingId === 'string' ? req.query.listingId : undefined, 'Anúncio')
+      : undefined;
     const limit = Math.min(Number(req.query.limit ?? 100) || 100, 200);
 
     const conds = [sql`${reviews.statusModeracao} != 'oculta'`];
@@ -158,7 +160,7 @@ router.get(
 router.get(
   '/listing/:listingId',
   asyncHandler(async (req: Request, res: Response) => {
-    const listingId = String(req.params.listingId);
+    const listingId = assertUuid(req.params.listingId, 'Anúncio');
     const rows = await db
       .select({
         review: reviews,
@@ -329,7 +331,7 @@ router.patch(
   '/admin/:id',
   requireRole('admin'),
   asyncHandler(async (req: Request, res: Response) => {
-    const id = String(req.params.id);
+    const id = assertUuid(req.params.id, 'Avaliação');
     const { statusModeracao } = moderateReviewSchema.parse(req.body);
 
     const [updated] = await db

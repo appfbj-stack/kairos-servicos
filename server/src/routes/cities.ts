@@ -11,7 +11,7 @@ import { Router, type Request, type Response } from 'express';
 import { eq, and, asc, desc } from 'drizzle-orm';
 import { db } from '../db/client.ts';
 import { cities, neighborhoods } from '../db/schema.ts';
-import { asyncHandler, HttpError } from '../middleware/error.ts';
+import { asyncHandler, assertUuid, HttpError } from '../middleware/error.ts';
 import { requireAuth, requireRole } from '../middleware/auth.ts';
 import { createCitySchema, createNeighborhoodSchema } from '../lib/validators.ts';
 
@@ -34,7 +34,8 @@ router.get(
 router.get(
   '/:id',
   asyncHandler(async (req: Request, res: Response) => {
-    const [row] = await db.select().from(cities).where(eq(cities.id, req.params.id!)).limit(1);
+    const cityId = assertUuid(req.params.id, 'Cidade');
+    const [row] = await db.select().from(cities).where(eq(cities.id, cityId)).limit(1);
     if (!row) throw new HttpError(404, 'not_found', 'Cidade não encontrada');
     return res.json({ city: row });
   }),
@@ -44,10 +45,11 @@ router.get(
 router.get(
   '/:id/neighborhoods',
   asyncHandler(async (req: Request, res: Response) => {
+    const cityId = assertUuid(req.params.id, 'Cidade');
     const rows = await db
       .select()
       .from(neighborhoods)
-      .where(eq(neighborhoods.cityId, req.params.id!))
+      .where(eq(neighborhoods.cityId, cityId))
       .orderBy(asc(neighborhoods.principal), asc(neighborhoods.nome));
     return res.json({ neighborhoods: rows });
   }),

@@ -13,7 +13,7 @@ import { Router, type Request, type Response } from 'express';
 import { eq, and, desc, ne, sql, or, ilike } from 'drizzle-orm';
 import { db } from '../db/client.ts';
 import { serviceRequests, serviceProposals, listings } from '../db/schema.ts';
-import { asyncHandler, HttpError } from '../middleware/error.ts';
+import { asyncHandler, assertUuid, HttpError } from '../middleware/error.ts';
 import { requireAuth } from '../middleware/auth.ts';
 import { createRequestSchema, updateRequestStatusSchema } from '../lib/validators.ts';
 import { logger } from '../lib/logger.ts';
@@ -103,7 +103,8 @@ router.get(
   '/:id',
   requireAuth,
   asyncHandler(async (req: Request, res: Response) => {
-    const [row] = await db.select().from(serviceRequests).where(eq(serviceRequests.id, req.params.id!)).limit(1);
+    const requestId = assertUuid(req.params.id, 'Pedido');
+    const [row] = await db.select().from(serviceRequests).where(eq(serviceRequests.id, requestId)).limit(1);
     if (!row) throw new HttpError(404, 'not_found', 'Pedido não encontrado');
 
     const isOwner = req.user!.id === row.clienteId;
@@ -116,7 +117,11 @@ router.get(
         const [prop] = await db
           .select({ id: serviceProposals.id })
           .from(serviceProposals)
-          .where(and(eq(serviceProposals.requestId, row.id), eq(serviceProposals.listingId, me.id)))
+          .where(and(
+            eq(serviceProposals.requestId, row.id),
+            eq(serviceProposals.listingId, me.id),
+            ne(serviceProposals.status, 'cancelado'),
+          ))
           .limit(1);
         hasUnlocked = Boolean(prop);
       }
@@ -169,9 +174,10 @@ router.patch(
   '/:id/status',
   requireAuth,
   asyncHandler(async (req: Request, res: Response) => {
+    const requestId = assertUuid(req.params.id, 'Pedido');
     const { status } = updateRequestStatusSchema.parse(req.body);
 
-    const [existing] = await db.select().from(serviceRequests).where(eq(serviceRequests.id, req.params.id!)).limit(1);
+    const [existing] = await db.select().from(serviceRequests).where(eq(serviceRequests.id, requestId)).limit(1);
     if (!existing) throw new HttpError(404, 'not_found');
 
     const isOwner = existing.clienteId === req.user!.id;
@@ -206,7 +212,7 @@ router.patch(
 
     const [updated] = await db.update(serviceRequests)
       .set({ status, atualizadoEm: new Date() })
-      .where(eq(serviceRequests.id, req.params.id!))
+      .where(eq(serviceRequests.id, existing.id))
       .returning();
 
     return res.json({ request: updated });
@@ -218,7 +224,8 @@ router.delete(
   '/:id',
   requireAuth,
   asyncHandler(async (req: Request, res: Response) => {
-    const [existing] = await db.select().from(serviceRequests).where(eq(serviceRequests.id, req.params.id!)).limit(1);
+    const requestId = assertUuid(req.params.id, 'Pedido');
+    const [existing] = await db.select().from(serviceRequests).where(eq(serviceRequests.id, requestId)).limit(1);
     if (!existing) throw new HttpError(404, 'not_found');
 
     if (existing.clienteId !== req.user!.id && req.user!.role !== 'admin') {
@@ -231,7 +238,7 @@ router.delete(
 
     await db.update(serviceRequests)
       .set({ status: 'cancelado', atualizadoEm: new Date() })
-      .where(eq(serviceRequests.id, req.params.id!));
+      .where(eq(serviceRequests.id, existing.id));
 
     return res.json({ ok: true });
   }),

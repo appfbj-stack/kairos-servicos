@@ -13,10 +13,11 @@ import { eq, and, desc, sql } from 'drizzle-orm';
 import QRCode from 'qrcode';
 import { db } from '../db/client.ts';
 import { pixTransactions, listings, settings } from '../db/schema.ts';
-import { asyncHandler, HttpError } from '../middleware/error.ts';
+import { asyncHandler, assertUuid, HttpError } from '../middleware/error.ts';
 import { requireAuth } from '../middleware/auth.ts';
 import { createPixRechargeSchema } from '../lib/validators.ts';
 import { generatePixCode } from '../lib/pix.ts';
+import { DEFAULT_LOJISTA_PRICE_MONTHLY } from '../lib/cakto.ts';
 import { logger } from '../lib/logger.ts';
 
 const router = Router();
@@ -53,7 +54,7 @@ router.post(
       creditosLiberados = packQty;
     } else {
       // mensalidade_lojista
-      valor = Number(map.lojista_price_monthly ?? 19.99);
+      valor = Number(map.lojista_price_monthly ?? DEFAULT_LOJISTA_PRICE_MONTHLY);
       descricao = `Mensalidade Lojista`;
       mesesLiberados = 1;
     }
@@ -130,7 +131,8 @@ router.get(
   '/transactions/:id',
   requireAuth,
   asyncHandler(async (req: Request, res: Response) => {
-    const [row] = await db.select().from(pixTransactions).where(eq(pixTransactions.id, req.params.id!)).limit(1);
+    const txId = assertUuid(req.params.id, 'Transação');
+    const [row] = await db.select().from(pixTransactions).where(eq(pixTransactions.id, txId)).limit(1);
     if (!row) throw new HttpError(404, 'not_found');
     if (row.userId !== req.user!.id && req.user!.role !== 'admin') {
       throw new HttpError(403, 'forbidden');

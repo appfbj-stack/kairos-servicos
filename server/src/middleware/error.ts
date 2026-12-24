@@ -7,6 +7,7 @@
 import type { Request, Response, NextFunction } from 'express';
 import { ZodError } from 'zod';
 import { logger } from '../lib/logger.ts';
+import { uuidSchema } from '../lib/validators.ts';
 
 export class HttpError extends Error {
   constructor(
@@ -17,6 +18,14 @@ export class HttpError extends Error {
   ) {
     super(message ?? code);
   }
+}
+
+export function assertUuid(id: string | undefined, label = 'ID'): string {
+  const parsed = uuidSchema.safeParse(id);
+  if (!parsed.success) {
+    throw new HttpError(400, 'invalid_id', `${label} inválido`);
+  }
+  return parsed.data;
 }
 
 export function asyncHandler<T extends Request, U extends Response>(

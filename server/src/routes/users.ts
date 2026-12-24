@@ -8,7 +8,7 @@ import { Router, type Request, type Response } from 'express';
 import { eq } from 'drizzle-orm';
 import { db } from '../db/client.ts';
 import { users } from '../db/schema.ts';
-import { asyncHandler, HttpError } from '../middleware/error.ts';
+import { asyncHandler, assertUuid, HttpError } from '../middleware/error.ts';
 import { requireAuth } from '../middleware/auth.ts';
 import { updateUserSchema } from '../lib/validators.ts';
 
@@ -21,7 +21,8 @@ const router = Router();
 router.get(
   '/:id',
   asyncHandler(async (req: Request, res: Response) => {
-    const [user] = await db.select().from(users).where(eq(users.id, req.params.id!)).limit(1);
+    const userId = assertUuid(req.params.id, 'Usuário');
+    const [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
     if (!user) throw new HttpError(404, 'not_found', 'Usuário não encontrado');
 
     return res.json({
@@ -45,14 +46,15 @@ router.patch(
   '/:id',
   requireAuth,
   asyncHandler(async (req: Request, res: Response) => {
-    if (!canEdit(req, req.params.id!)) {
+    const userId = assertUuid(req.params.id, 'Usuário');
+    if (!canEdit(req, userId)) {
       throw new HttpError(403, 'forbidden', 'Você só pode editar seu próprio perfil');
     }
 
     const data = updateUserSchema.parse(req.body);
     const [updated] = await db.update(users)
       .set({ ...data, atualizadoEm: new Date() })
-      .where(eq(users.id, req.params.id!))
+      .where(eq(users.id, userId))
       .returning();
 
     if (!updated) throw new HttpError(404, 'not_found', 'Usuário não encontrado');

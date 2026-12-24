@@ -9,7 +9,7 @@ import { Router, type Request, type Response } from 'express';
 import { eq, asc } from 'drizzle-orm';
 import { db } from '../db/client.ts';
 import { serviceCategories } from '../db/schema.ts';
-import { asyncHandler, HttpError } from '../middleware/error.ts';
+import { asyncHandler, assertUuid, HttpError } from '../middleware/error.ts';
 import { requireAuth, requireRole } from '../middleware/auth.ts';
 import { createCategorySchema } from '../lib/validators.ts';
 
@@ -30,7 +30,8 @@ router.get(
 router.get(
   '/:id',
   asyncHandler(async (req: Request, res: Response) => {
-    const [row] = await db.select().from(serviceCategories).where(eq(serviceCategories.id, req.params.id!)).limit(1);
+    const categoryId = assertUuid(req.params.id, 'Categoria');
+    const [row] = await db.select().from(serviceCategories).where(eq(serviceCategories.id, categoryId)).limit(1);
     if (!row) throw new HttpError(404, 'not_found', 'Categoria não encontrada');
     return res.json({ category: row });
   }),

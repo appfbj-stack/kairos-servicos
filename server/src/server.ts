@@ -59,10 +59,16 @@ app.use(cookieParser());
 app.use(pinoHttp({ logger }));
 app.use(attachUser);
 
-// ===== Rate limiter global + brute-force em auth =====
+// ===== Rate limiter global + brute-force em auth (usa IP real da Cloudflare) =====
+function getClientIp(req: Request): string {
+  const cfIp = req.header('cf-connecting-ip')?.split(',')[0]?.trim();
+  return cfIp || req.ip || 'unknown';
+}
+
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 min
   max: 300,
+  keyGenerator: getClientIp,
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: 'rate_limited', message: 'Muitas requisições, tente em alguns minutos' },
@@ -70,6 +76,7 @@ const limiter = rateLimit({
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 min
   max: 15,
+  keyGenerator: getClientIp,
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: 'auth_rate_limited', message: 'Muitas tentativas de acesso. Aguarde 15 minutos.' },

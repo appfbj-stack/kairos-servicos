@@ -8,7 +8,7 @@
 
 import { Router, type Request, type Response } from 'express';
 import bcrypt from 'bcryptjs';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { db } from '../db/client.ts';
 import { users } from '../db/schema.ts';
 import { COOKIE_NAME, COOKIE_OPTIONS, signToken } from '../lib/jwt.ts';
@@ -28,7 +28,7 @@ router.post(
   asyncHandler(async (req: Request, res: Response) => {
     const data = registerSchema.parse(req.body);
 
-    const exists = await db.select({ id: users.id }).from(users).where(eq(users.email, data.email)).limit(1);
+    const exists = await db.select({ id: users.id }).from(users).where(sql`lower(${users.email}) = ${data.email}`).limit(1);
     if (exists.length > 0) {
       throw new HttpError(409, 'email_in_use', 'Este email já está cadastrado');
     }
@@ -68,7 +68,7 @@ router.post(
   asyncHandler(async (req: Request, res: Response) => {
     const { email, password } = loginSchema.parse(req.body);
 
-    const [user] = await db.select().from(users).where(eq(users.email, email)).limit(1);
+    const [user] = await db.select().from(users).where(sql`lower(${users.email}) = ${email}`).limit(1);
     if (!user || !user.ativo) {
       throw new HttpError(401, 'invalid_credentials', 'Email ou senha incorretos');
     }

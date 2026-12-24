@@ -26,7 +26,7 @@ import { NEIGHBORHOOD_COORDINATES } from '../utils/geolocation.ts';
 import { ALL_CITIES_ID } from '../data/sorocabaNeighborhoods.ts';
 
 const STORAGE_KEYS = {
-  CITIES: 'sorocaba_servicos_cities_v1',
+  CITIES: 'sorocaba_servicos_cities_v2',
   CATEGORIES: 'sorocaba_servicos_categories_v1',
   CLIENTS: 'sorocaba_servicos_clients_v1',
   PROFESSIONALS: 'sorocaba_servicos_professionals_v1',
@@ -36,7 +36,7 @@ const STORAGE_KEYS = {
   AUDIT_LOGS: 'sorocaba_servicos_audit_v1',
   FAVORITES: 'sorocaba_servicos_favorites_v1',
   ACTIVE_USER: 'sorocaba_servicos_active_user_v1',
-  SELECTED_CITY_ID: 'sorocaba_servicos_selected_city_id_v1',
+  SELECTED_CITY_ID: 'sorocaba_servicos_selected_city_id_v2',
   PIX_TRANSACTIONS: 'sorocaba_servicos_pix_transactions_v1'
 };
 
