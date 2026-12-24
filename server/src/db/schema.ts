@@ -239,6 +239,8 @@ export const listings = pgTable(
     visualizacoes: integer('visualizacoes').notNull().default(0),
     cliquesWhatsapp: integer('cliques_whatsapp').notNull().default(0),
     cliquesTelefone: integer('cliques_telefone').notNull().default(0),
+    notaMedia: numeric('nota_media', { precision: 3, scale: 2 }).notNull().default('0'),
+    totalAvaliacoes: integer('total_avaliacoes').notNull().default(0),
 
     criadoEm: timestamp('criado_em', { withTimezone: true }).notNull().defaultNow(),
     atualizadoEm: timestamp('atualizado_em', { withTimezone: true }).notNull().defaultNow(),
@@ -364,6 +366,12 @@ export const reviews = pgTable(
     clienteId: uuid('cliente_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
     clienteNome: varchar('cliente_nome', { length: 200 }).notNull(),
     nota: integer('nota').notNull(), // 1-5 (validado em zod)
+    notaValor: integer('nota_valor'), // 1-5 (preco justo / custo-beneficio)
+    notaQualidade: integer('nota_qualidade'), // 1-5 (qualidade do servico)
+    notaPontualidade: integer('nota_pontualidade'), // 1-5 (pontualidade)
+    servicoRealizado: varchar('servico_realizado', { length: 200 }),
+    ehQueixa: boolean('eh_queixa').notNull().default(false),
+    statusModeracao: varchar('status_moderacao', { length: 30 }).notNull().default('publicada'),
     comentario: text('comentario'),
     criadoEm: timestamp('criado_em', { withTimezone: true }).notNull().defaultNow(),
   },

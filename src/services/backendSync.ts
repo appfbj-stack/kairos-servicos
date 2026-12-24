@@ -52,8 +52,8 @@ export function mapListingToProfessional(l: Listing, cityNeighborhoods: string[]
     disponivelAgora: l.status === 'ativo',
     verificado: l.status === 'ativo',
     status: mapStatus(l.status),
-    notaMedia: 5.0,
-    totalAvaliacoes: 0,
+    notaMedia: Number(l.totalAvaliacoes ?? 0) > 0 ? Number(l.notaMedia ?? 0) : 0,
+    totalAvaliacoes: Number(l.totalAvaliacoes ?? 0),
     portfolio: [],
     plano: {
       tipo: (l.planoAtual as Professional['plano']['tipo']) || 'gratuito_6_meses',
@@ -94,8 +94,8 @@ export function mapListingToBusiness(l: Listing): Business {
     anuncioAtivo: Boolean(l.anuncioAtivo),
     dataFimAnuncio: l.anuncioExpiraEm || undefined,
     status: mapStatus(l.status),
-    notaMedia: 5.0,
-    totalAvaliacoes: 0,
+    notaMedia: Number(l.totalAvaliacoes ?? 0) > 0 ? Number(l.notaMedia ?? 0) : 0,
+    totalAvaliacoes: Number(l.totalAvaliacoes ?? 0),
     analytics: {
       visualizacoes: l.visualizacoes ?? 0,
       cliquesWhatsapp: l.cliquesWhatsapp ?? 0,

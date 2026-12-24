@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { ReviewsApi, type ApiReview, type ReviewSummary } from '../services/api.ts';
 import {
   X,
   Star,
@@ -33,8 +34,34 @@ export const ProfessionalProfileModal: React.FC<ProfessionalProfileModalProps> =
   reviews,
   distanceKm,
   onClose,
-  onRequestService
+  onRequestService,
+  onRateProfessional
 }) => {
+  const [liveReviews, setLiveReviews] = useState<ApiReview[] | null>(null);
+  const [resumo, setResumo] = useState<ReviewSummary | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    if (!professional) { setLiveReviews(null); setResumo(null); return; }
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(professional.id);
+    if (!isUuid) { setLiveReviews(null); setResumo(null); return; }
+    ReviewsApi.byListing(professional.id)
+      .then((res) => {
+        if (!active) return;
+        setLiveReviews(res.reviews);
+        setResumo(res.resumo);
+      })
+      .catch(() => {
+        if (!active) return;
+        setLiveReviews(null);
+        setResumo(null);
+      });
+    return () => { active = false; };
+  }, [professional?.id, reviews.length]);
+
+  const displayedReviews: Review[] = liveReviews ?? reviews;
+  const displayedAvg = resumo && resumo.totalAvaliacoes > 0 ? resumo.notaMedia : professional?.notaMedia ?? 0;
+  const displayedCount = resumo ? resumo.totalAvaliacoes : Math.max(professional?.totalAvaliacoes ?? 0, reviews.length);
   if (!professional) return null;
 
   const whatsappMessage = `Olá ${professional.nome.split(' ')[0]}, encontrei seu perfil no Kairos Serviços e gostaria de agendar uma visita/orçamento.`;
@@ -251,28 +278,67 @@ export const ProfessionalProfileModal: React.FC<ProfessionalProfileModalProps> =
             </div>
           )}
 
-          {/* Client Reviews Section */}
+          {/* Client Reviews Section (Público para todos os clientes) */}
           <div>
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider">
-                Avaliações de Clientes ({reviews.length})
-              </h3>
-              <div className="flex items-center gap-1 text-xs">
-                <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-400" />
-                <span className="font-bold">{professional.notaMedia.toFixed(1)} / 5.0</span>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider">
+                  Avaliações de Clientes ({displayedCount})
+                </h3>
+                <div className="flex items-center gap-1.5 text-xs mt-0.5">
+                  <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-400" />
+                  <span className="font-bold text-slate-900">
+                    {displayedCount > 0 ? `${displayedAvg.toFixed(1)} / 5.0` : 'Sem avaliações ainda'}
+                  </span>
+                  {displayedCount >= 3 && displayedAvg >= 4.7 && (
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
+                      🏆 Top Profissional
+                    </span>
+                  )}
+                </div>
               </div>
+              {onRateProfessional && (
+                <button
+                  type="button"
+                  onClick={() => onRateProfessional(professional)}
+                  className="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+                >
+                  <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-500" />
+                  <span>Avaliar Profissional</span>
+                </button>
+              )}
             </div>
 
-            {reviews.length === 0 ? (
+            {resumo && resumo.totalAvaliacoes > 0 && (
+              <div className="grid grid-cols-3 gap-2 mb-3">
+                <div className="bg-slate-50 border border-slate-100 rounded-xl p-2 text-center">
+                  <div className="text-[10px] font-semibold text-slate-500">Valor / Preço</div>
+                  <div className="text-xs font-extrabold text-slate-900">★ {resumo.mediaValor.toFixed(1)}</div>
+                </div>
+                <div className="bg-slate-50 border border-slate-100 rounded-xl p-2 text-center">
+                  <div className="text-[10px] font-semibold text-slate-500">Qualidade</div>
+                  <div className="text-xs font-extrabold text-slate-900">★ {resumo.mediaQualidade.toFixed(1)}</div>
+                </div>
+                <div className="bg-slate-50 border border-slate-100 rounded-xl p-2 text-center">
+                  <div className="text-[10px] font-semibold text-slate-500">Pontualidade</div>
+                  <div className="text-xs font-extrabold text-slate-900">★ {resumo.mediaPontualidade.toFixed(1)}</div>
+                </div>
+              </div>
+            )}
+
+            {displayedReviews.length === 0 ? (
               <p className="text-xs text-slate-500 bg-slate-50 p-3.5 rounded-xl text-center">
-                Ainda não há avaliações cadastradas para este profissional. Seja o primeiro a avaliar após a contratação!
+                Ainda não há avaliações cadastradas para este profissional. Seja o primeiro a avaliar após o serviço!
               </p>
             ) : (
               <div className="space-y-3">
-                {reviews.map((rev) => (
-                  <div key={rev.id} className="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
+                {displayedReviews.map((rev) => (
+                  <div key={rev.id} className={`p-3.5 rounded-xl border ${rev.nota <= 2 ? 'bg-rose-50/50 border-rose-200' : 'bg-slate-50 border-slate-100'}`}>
                     <div className="flex items-center justify-between gap-2 mb-1.5">
-                      <span className="font-bold text-xs text-slate-900">{rev.clienteNome}</span>
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-bold text-xs text-slate-900">{rev.clienteNome}</span>
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-semibold">✓ Verificada</span>
+                      </div>
                       <div className="flex items-center gap-0.5">
                         {[1, 2, 3, 4, 5].map((star) => (
                           <Star
@@ -284,7 +350,14 @@ export const ProfessionalProfileModal: React.FC<ProfessionalProfileModalProps> =
                         ))}
                       </div>
                     </div>
-                    <p className="text-xs text-slate-600 leading-relaxed">
+                    {(rev.notaValor || rev.notaQualidade || rev.notaPontualidade) && (
+                      <div className="flex flex-wrap gap-2 text-[10px] text-slate-500 mb-1.5">
+                        {rev.notaValor && <span>💰 Valor: <b>{rev.notaValor}/5</b></span>}
+                        {rev.notaQualidade && <span>🛠️ Qualidade: <b>{rev.notaQualidade}/5</b></span>}
+                        {rev.notaPontualidade && <span>⏰ Pontualidade: <b>{rev.notaPontualidade}/5</b></span>}
+                      </div>
+                    )}
+                    <p className="text-xs text-slate-700 leading-relaxed">
                       "{rev.comentario}"
                     </p>
                     <div className="flex items-center justify-between text-[10px] text-slate-400 mt-2">

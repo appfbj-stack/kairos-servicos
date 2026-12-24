@@ -82,7 +82,7 @@ router.get(
       .select()
       .from(listings)
       .where(and(...filters))
-      .orderBy(desc(listings.anuncioAtivo), desc(listings.criadoEm))
+      .orderBy(desc(listings.anuncioAtivo), desc(listings.notaMedia), desc(listings.totalAvaliacoes), desc(listings.criadoEm))
       .limit(f.limit)
       .offset(f.offset);
 

@@ -1457,6 +1457,10 @@ export default function App() {
             setTargetProForRequest(pro);
             setIsRequestModalOpen(true);
           }}
+          onRateProfessional={(pro) => {
+            setSelectedProForModal(null);
+            handleOpenReviewModal(pro.id, pro.nome, pro.especialidade || 'Serviço contratado');
+          }}
         />
       )}
 

@@ -28,6 +28,7 @@ import pixRouter from './routes/pix.ts';
 import adminRouter from './routes/admin.ts';
 import settingsRouter from './routes/settings.ts';
 import caktoRouter from './routes/cakto.ts';
+import reviewsRouter from './routes/reviews.ts';
 
 const PORT = Number(process.env.PORT ?? 3051);
 const NODE_ENV = process.env.NODE_ENV ?? 'development';
@@ -105,7 +106,7 @@ app.get('/health', async (_req: Request, res: Response) => {
     env: NODE_ENV,
     uptime: Math.round(process.uptime()),
     service: 'kairos-servicos-api',
-    version: '0.5.0',
+    version: '0.6.0',
     checks: {
       db: { ok: checks.db.ok, ...(checks.db.error ? { error: checks.db.error } : {}) },
       storage: { ok: checks.storage.ok, ...(checks.storage.error ? { error: checks.storage.error } : {}) },
@@ -117,7 +118,7 @@ app.get('/health', async (_req: Request, res: Response) => {
 app.get('/', (_req: Request, res: Response) => {
   res.json({
     name: 'Kairós Serviços API',
-    version: '0.5.0',
+    version: '0.6.0',
     docs: '/health',
     endpoints: {
       auth: '/api/auth',
@@ -146,6 +147,7 @@ app.use('/api/pix', pixRouter);
 app.use('/api/admin', adminRouter);
 app.use('/api', settingsRouter); // /settings/public e /admin/settings
 app.use('/api', caktoRouter);    // /plans e /webhooks/cakto
+app.use('/api/reviews', reviewsRouter);
 
 // ===== 404 =====
 app.use((req: Request, res: Response) => {

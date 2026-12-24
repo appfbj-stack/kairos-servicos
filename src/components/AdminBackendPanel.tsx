@@ -11,13 +11,13 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import {
-  LayoutDashboard, Store, Banknote, Settings, ScrollText, RefreshCw, Check, X, Loader2,
+  LayoutDashboard, Star, Store, Banknote, Settings, ScrollText, RefreshCw, Check, X, Loader2,
   AlertTriangle, Users, Search, Megaphone, Plus, Pencil, Upload,
 } from 'lucide-react';
 import * as api from '../services/api';
 import type { City, ServiceCategory } from '../types.ts';
 
-type Tab = 'dashboard' | 'users' | 'listings' | 'pix' | 'lojas' | 'settings' | 'logs';
+type Tab = 'dashboard' | 'users' | 'listings' | 'reviews' | 'pix' | 'lojas' | 'settings' | 'logs';
 
 interface DashboardData {
   usersTotal: number;
@@ -173,6 +173,7 @@ export function AdminBackendPanel() {
           <TabButton active={tab==='dashboard'} onClick={()=>setTab('dashboard')} icon={LayoutDashboard} label="Dashboard" />
           <TabButton active={tab==='users'} onClick={()=>setTab('users')} icon={Users} label="Usuários" />
           <TabButton active={tab==='listings'} onClick={()=>setTab('listings')} icon={Store} label="Anúncios" />
+          <TabButton active={tab==='reviews'} onClick={()=>setTab('reviews')} icon={Star} label="Avaliações & Queixas" />
           <TabButton active={tab==='pix'} onClick={()=>setTab('pix')} icon={Banknote} label="PIX" />
           <TabButton active={tab==='lojas'} onClick={()=>setTab('lojas')} icon={Megaphone} label="Lojas & Propaganda" />
           <TabButton active={tab==='settings'} onClick={()=>setTab('settings')} icon={Settings} label="Configurações" />
@@ -185,6 +186,7 @@ export function AdminBackendPanel() {
         {tab === 'dashboard' && <DashboardTab onNavigate={setTab} />}
         {tab === 'users' && <UsersTab />}
         {tab === 'listings' && <ListingsTab />}
+        {tab === 'reviews' && <ReviewsTab />}
         {tab === 'pix' && <PixTab />}
         {tab === 'lojas' && <LojasTab />}
         {tab === 'settings' && <SettingsTab />}
@@ -1361,6 +1363,219 @@ function LogsTab() {
           </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+
+// ============================================================
+// Tab: Avaliações & Queixas (com bloqueio automático opcional — desligado por padrão)
+// ============================================================
+function ReviewsTab() {
+  const [items, setItems] = useState<ApiReview[]>([]);
+  const [config, setConfig] = useState<AutoBlockConfig>({ ativo: false, notaMinima: 3.5, minimoAvaliacoes: 3 });
+  const [filter, setFilter] = useState<'all' | 'queixas' | 'boas'>('all');
+  const [loading, setLoading] = useState(true);
+  const [savingConfig, setSavingConfig] = useState(false);
+
+  const load = async () => {
+    setLoading(true);
+    try {
+      const res = await ReviewsApi.adminAll();
+      setItems(res.reviews);
+      setConfig(res.configBloqueioAutomatico);
+    } catch (e) {
+      console.error('Erro ao carregar avaliações:', e);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { void load(); }, []);
+
+  const toggleAutoBlock = async () => {
+    setSavingConfig(true);
+    try {
+      const res = await ReviewsApi.adminSetConfig({
+        ativo: !config.ativo,
+        notaMinima: config.notaMinima,
+        minimoAvaliacoes: config.minimoAvaliacoes,
+      });
+      setConfig(res.configBloqueioAutomatico);
+    } finally {
+      setSavingConfig(false);
+    }
+  };
+
+  const handleBlockListing = async (listingId: string, block: boolean) => {
+    if (block) {
+      await AdminApi.blockListing(listingId, 'Bloqueado pela moderação devido a avaliações negativas/queixas');
+    } else {
+      await AdminApi.approveListing(listingId, 'Reativado pela moderação');
+    }
+    await load();
+  };
+
+  const handleModerate = async (reviewId: string, status: 'publicada' | 'queixa_analisada' | 'oculta') => {
+    await ReviewsApi.adminModerate(reviewId, status);
+    await load();
+  };
+
+  const filtered = items.filter((r) => {
+    if (filter === 'queixas') return Boolean(r.ehQueixa || r.nota <= 2);
+    if (filter === 'boas') return r.nota >= 4;
+    return true;
+  });
+
+  const queixasCount = items.filter((r) => r.ehQueixa || r.nota <= 2).length;
+
+  return (
+    <div className="space-y-4">
+      {/* Banner de controle de bloqueio automático */}
+      <div className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-2">
+            <h3 className="font-bold text-slate-900 text-sm">Controle de Qualidade & Bloqueio Automático</h3>
+            <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${config.ativo ? 'bg-rose-100 text-rose-700' : 'bg-slate-100 text-slate-600'}`}>
+              {config.ativo ? 'ATIVO' : 'DESLIGADO (Modo Observação)'}
+            </span>
+          </div>
+          <p className="text-xs text-slate-500 mt-1">
+            {config.ativo
+              ? `Bloqueando automaticamente profissionais com média abaixo de ${config.notaMinima.toFixed(1)} ★ após ${config.minimoAvaliacoes} avaliações.`
+              : `No momento nenhum profissional é bloqueado automaticamente. Todas as notas (1 a 5 ★) ficam visíveis ao público e você pode ativar o bloqueio automático quando quiser.`}
+          </p>
+        </div>
+        <button
+          type="button"
+          disabled={savingConfig}
+          onClick={toggleAutoBlock}
+          className={`px-4 py-2 rounded-xl text-xs font-bold shrink-0 cursor-pointer transition ${
+            config.ativo
+              ? 'bg-slate-900 text-white hover:bg-slate-800'
+              : 'bg-emerald-600 text-white hover:bg-emerald-700'
+          }`}
+        >
+          {savingConfig ? 'Salvando...' : config.ativo ? 'Desativar Bloqueio Automático' : 'Ativar Bloqueio Automático'}
+        </button>
+      </div>
+
+      {/* Filtros */}
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          onClick={() => setFilter('all')}
+          className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${filter === 'all' ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200 text-slate-700'}`}
+        >
+          Todas ({items.length})
+        </button>
+        <button
+          onClick={() => setFilter('queixas')}
+          className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer flex items-center gap-1 ${filter === 'queixas' ? 'bg-rose-600 text-white' : 'bg-white border border-rose-200 text-rose-700'}`}
+        >
+          <AlertTriangle className="w-3.5 h-3.5" />
+          Queixas / Notas 1–2★ ({queixasCount})
+        </button>
+        <button
+          onClick={() => setFilter('boas')}
+          className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${filter === 'boas' ? 'bg-emerald-600 text-white' : 'bg-white border border-emerald-200 text-emerald-700'}`}
+        >
+          Boas 4–5★ ({items.filter((r) => r.nota >= 4).length})
+        </button>
+      </div>
+
+      {loading ? (
+        <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">
+          Carregando avaliações...
+        </div>
+      ) : filtered.length === 0 ? (
+        <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">
+          Nenhuma avaliação encontrada neste filtro ainda.
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {filtered.map((rev) => (
+            <div
+              key={rev.id}
+              className={`bg-white rounded-2xl border p-4 space-y-2 ${
+                rev.ehQueixa || rev.nota <= 2 ? 'border-rose-300 bg-rose-50/30' : 'border-slate-200'
+              }`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span className="font-bold text-sm text-slate-900">{rev.alvoNome || rev.alvoId}</span>
+                  <span className="ml-2 text-xs text-slate-500">
+                    Média atual: <b>★ {(rev.listingNotaMedia ?? 0).toFixed(1)}</b> ({rev.listingTotalAvaliacoes ?? 0} aval.)
+                  </span>
+                  {rev.listingStatus === 'bloqueado' && (
+                    <span className="ml-2 px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-bold">BLOQUEADO</span>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${rev.nota <= 2 ? 'bg-rose-100 text-rose-700' : 'bg-amber-50 text-amber-700'}`}>
+                    ★ {rev.nota}/5
+                  </span>
+                  <span className="text-[11px] text-slate-400">
+                    {new Date(rev.criadoEm).toLocaleDateString('pt-BR')}
+                  </span>
+                </div>
+              </div>
+
+              <div className="text-xs text-slate-600 flex flex-wrap gap-3">
+                <span>Cliente: <b>{rev.clienteNome}</b></span>
+                <span>Serviço: <b>{rev.servicoRealizado || '—'}</b></span>
+                <span>💰 Valor: <b>{rev.notaValor ?? rev.nota}/5</b></span>
+                <span>🛠️ Qualidade: <b>{rev.notaQualidade ?? rev.nota}/5</b></span>
+                <span>⏰ Pontualidade: <b>{rev.notaPontualidade ?? rev.nota}/5</b></span>
+              </div>
+
+              <p className="text-xs text-slate-800 bg-slate-50 rounded-xl p-2.5 border border-slate-100">
+                "{rev.comentario}"
+              </p>
+
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                {rev.listingStatus !== 'bloqueado' ? (
+                  <button
+                    onClick={() => handleBlockListing(rev.alvoId, true)}
+                    className="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer"
+                  >
+                    Bloquear Profissional
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => handleBlockListing(rev.alvoId, false)}
+                    className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
+                  >
+                    Reativar Profissional
+                  </button>
+                )}
+                {rev.statusModeracao !== 'queixa_analisada' && (rev.ehQueixa || rev.nota <= 2) && (
+                  <button
+                    onClick={() => handleModerate(rev.id, 'queixa_analisada')}
+                    className="px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer"
+                  >
+                    Marcar Queixa Analisada
+                  </button>
+                )}
+                {rev.statusModeracao !== 'oculta' ? (
+                  <button
+                    onClick={() => handleModerate(rev.id, 'oculta')}
+                    className="px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-semibold cursor-pointer"
+                  >
+                    Ocultar Avaliação
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => handleModerate(rev.id, 'publicada')}
+                    className="px-3 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold cursor-pointer"
+                  >
+                    Restaurar Avaliação
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

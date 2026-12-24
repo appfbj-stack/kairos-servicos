@@ -184,6 +184,12 @@ export interface Review {
   clienteNome: string;
   clienteFoto?: string;
   nota: number; // 1 a 5
+  notaValor?: number; // 1 a 5 (custo-beneficio / preco)
+  notaQualidade?: number; // 1 a 5
+  notaPontualidade?: number; // 1 a 5
+  ehQueixa?: boolean;
+  statusModeracao?: string;
+  alvoNome?: string;
   comentario: string;
   servicoRealizado?: string;
   criadoEm: string;

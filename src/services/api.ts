@@ -304,4 +304,68 @@ export const PlansApi = {
     }>('GET', '/plans'),
 };
 
+
+// ===== Avaliações (1 a 5 estrelas — público + cliente + admin) =====
+export interface ApiReview {
+  id: string;
+  pedidoId?: string;
+  alvoId: string;
+  alvoTipo: 'profissional' | 'empresa';
+  alvoNome?: string;
+  clienteId?: string;
+  clienteNome: string;
+  nota: number;
+  notaValor?: number;
+  notaQualidade?: number;
+  notaPontualidade?: number;
+  servicoRealizado?: string;
+  comentario: string;
+  ehQueixa?: boolean;
+  statusModeracao?: string;
+  criadoEm: string;
+  listingStatus?: 'pendente' | 'ativo' | 'bloqueado';
+  listingNotaMedia?: number;
+  listingTotalAvaliacoes?: number;
+}
+
+export interface ReviewSummary {
+  totalAvaliacoes: number;
+  notaMedia: number;
+  mediaValor: number;
+  mediaQualidade: number;
+  mediaPontualidade: number;
+  distribuicao: Record<number, number>;
+}
+
+export interface AutoBlockConfig {
+  ativo: boolean;
+  notaMinima: number;
+  minimoAvaliacoes: number;
+}
+
+export const ReviewsApi = {
+  list: (listingId?: string) =>
+    request<{ reviews: ApiReview[] }>('GET', listingId ? `/reviews?listingId=${encodeURIComponent(listingId)}` : '/reviews'),
+  byListing: (listingId: string) =>
+    request<{ resumo: ReviewSummary; reviews: ApiReview[] }>('GET', `/reviews/listing/${encodeURIComponent(listingId)}`),
+  create: (data: {
+    listingId: string;
+    requestId?: string;
+    nota: number;
+    notaValor?: number;
+    notaQualidade?: number;
+    notaPontualidade?: number;
+    servicoRealizado?: string;
+    comentario: string;
+    ehQueixa?: boolean;
+  }) =>
+    request<{ review: ApiReview; stats: { notaMedia: number; totalAvaliacoes: number; autoBlocked: boolean } }>('POST', '/reviews', data),
+  adminAll: () =>
+    request<{ configBloqueioAutomatico: AutoBlockConfig; reviews: ApiReview[] }>('GET', '/reviews/admin/all'),
+  adminSetConfig: (data: Partial<AutoBlockConfig> & { ativo: boolean }) =>
+    request<{ configBloqueioAutomatico: AutoBlockConfig }>('PATCH', '/reviews/admin/config', data),
+  adminModerate: (id: string, statusModeracao: 'publicada' | 'queixa_pendente' | 'queixa_analisada' | 'oculta') =>
+    request<{ review: ApiReview }>('PATCH', `/reviews/admin/${encodeURIComponent(id)}`, { statusModeracao }),
+};
+
 export { API_URL };
