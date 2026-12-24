@@ -136,6 +136,12 @@ export async function bootstrapFromBackend(): Promise<BackendBootstrapData | nul
     const rawCities = citiesRes.cities ?? [];
     const cities: City[] = await Promise.all(
       rawCities.map(async (c) => {
+        if (!c.cidadePrincipal) {
+          return {
+            ...c,
+            bairros: c.bairros ?? [],
+          };
+        }
         try {
           const nb = await api.CitiesApi.neighborhoods(c.id);
           const bairros = nb.neighborhoods.map((n) => n.nome);

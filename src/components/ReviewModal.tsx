@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Star, X, CheckCircle2, AlertTriangle, DollarSign, Clock, Wrench } from 'lucide-react';
 import { StorageService } from '../services/storage.ts';
-import { ReviewsApi } from '../services/api.ts';
+import { ApiException, ReviewsApi } from '../services/api.ts';
 
 interface ReviewModalProps {
   isOpen: boolean;
@@ -127,7 +127,7 @@ export const ReviewModal: React.FC<ReviewModalProps> = ({
     } catch (err: unknown) {
       setIsSubmitting(false);
       const msg = err instanceof Error ? err.message : 'Não foi possível salvar sua avaliação.';
-      if (msg.toLowerCase().includes('autentic') || msg.includes('401')) {
+      if ((err instanceof ApiException && err.status === 401) || msg.toLowerCase().includes('autentic') || msg.includes('401')) {
         setErrorMsg('Faça login na sua conta de cliente para publicar uma avaliação verificada.');
       } else {
         setErrorMsg(msg);
@@ -174,7 +174,7 @@ export const ReviewModal: React.FC<ReviewModalProps> = ({
                       onMouseLeave={() => setHoverNota(0)}
                       onClick={() => {
                         setNota(star);
-                        if (star <= 2) setEhQueixa(true);
+                        setEhQueixa(star <= 2);
                       }}
                       className="p-1 cursor-pointer transition transform hover:scale-110"
                     >

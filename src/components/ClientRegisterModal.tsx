@@ -74,6 +74,7 @@ export const ClientRegisterModal: React.FC<ClientRegisterModalProps> = ({
       setIsCustomBairro(false);
       setSelectedAvatar(PRESET_AVATARS[0]);
       setIsSubmitting(false);
+      setLgpdAccepted(false);
       setCreatedUser(null);
       setErrorMessage('');
     }
@@ -104,6 +105,11 @@ export const ClientRegisterModal: React.FC<ClientRegisterModalProps> = ({
     const cleanDigits = telefone.replace(/\D/g, '');
     if (cleanDigits.length < 10) {
       setErrorMessage('Informe um número de WhatsApp válido com DDD (ex: 15 99999-8888).');
+      return;
+    }
+
+    if (!lgpdAccepted) {
+      setErrorMessage('É necessário aceitar o termo de privacidade (LGPD) para concluir o cadastro.');
       return;
     }
 

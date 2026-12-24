@@ -206,6 +206,9 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
     if (proServicos.length === 0) {
       errs.servicos = 'Adicione pelo menos 1 serviço que você realiza.';
     }
+    if (!proLgpdAccepted) {
+      errs.lgpd = 'É necessário aceitar o termo de privacidade (LGPD) para concluir o cadastro.';
+    }
 
     setProErrors(errs);
     if (Object.keys(errs).length > 0) return;
@@ -271,6 +274,10 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
     const cleanWhats = cliWhatsapp.replace(/\D/g, '');
     if (cleanWhats.length < 10) {
       setCliError('Informe um número de WhatsApp válido com DDD (ex: 15 99999-8888).');
+      return;
+    }
+    if (!cliLgpdAccepted) {
+      setCliError('É necessário aceitar o termo de privacidade (LGPD) para concluir o cadastro.');
       return;
     }
     const finalBairro = (cliIsCustomBairro ? cliCustomBairro.trim() : cliBairro.trim()) || 'Centro';
@@ -1205,9 +1212,19 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
                         <LgpdConsentCheckbox
                           id="lgpd-lp-pro"
                           checked={proLgpdAccepted}
-                          onChange={setProLgpdAccepted}
+                          onChange={(checked) => {
+                            setProLgpdAccepted(checked);
+                            if (checked && proErrors.lgpd) {
+                              setProErrors((prev) => {
+                                const next = { ...prev };
+                                delete next.lgpd;
+                                return next;
+                              });
+                            }
+                          }}
                           compact
                         />
+                        {proErrors.lgpd && <p className="text-xs text-rose-600 font-medium">{proErrors.lgpd}</p>}
 
                         <button
                           id="btn-lp-submit-pro"

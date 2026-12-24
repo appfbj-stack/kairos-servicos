@@ -233,6 +233,7 @@ export const ProfessionalRegisterModal: React.FC<ProfessionalRegisterModalProps>
       setDisponivelAgora(true);
       setErrors({});
       setIsSubmitting(false);
+      setLgpdAccepted(false);
       setRegisteredResult(null);
     }
   }, [isOpen, selectedCity, categories]);
@@ -308,6 +309,10 @@ export const ProfessionalRegisterModal: React.FC<ProfessionalRegisterModalProps>
 
     if (servicos.length === 0) {
       errs.servicos = 'Adicione ao menos 1 serviço que você realiza';
+    }
+
+    if (!lgpdAccepted) {
+      errs.lgpd = 'É necessário aceitar o termo de privacidade (LGPD) para concluir o cadastro.';
     }
 
     setErrors(errs);
@@ -1006,9 +1011,19 @@ export const ProfessionalRegisterModal: React.FC<ProfessionalRegisterModalProps>
             <LgpdConsentCheckbox
               id="lgpd-pro-register"
               checked={lgpdAccepted}
-              onChange={setLgpdAccepted}
+              onChange={(checked) => {
+                setLgpdAccepted(checked);
+                if (checked && errors.lgpd) {
+                  setErrors((prev) => {
+                    const next = { ...prev };
+                    delete next.lgpd;
+                    return next;
+                  });
+                }
+              }}
               compact
             />
+            {errors.lgpd && <p className="text-xs text-rose-600 font-medium">{errors.lgpd}</p>}
 
             {/* Ações de Rodapé */}
             <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">

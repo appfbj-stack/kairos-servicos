@@ -104,6 +104,7 @@ export default function App() {
   const [landingAudience, setLandingAudience] = useState<LandingAudience>(initialRoute.audience);
   const [activeUser, setActiveUser] = useState<User>(() => StorageService.getActiveUser());
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [backendConnected, setBackendConnected] = useState(false);
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
 
   // Cities & Categories
@@ -247,51 +248,55 @@ export default function App() {
     return Array.from(dynamic).sort((a, b) => a.localeCompare(b, 'pt-BR'));
   }, [activeFilterCity, professionals, businesses]);
 
-  // Refresh all state from localStorage
+  // Hidrata dados reais da API PostgreSQL (cidades, bairros, categorias, anúncios, pedidos e sessão)
+  const hydrateFromBackend = async (isCancelled?: () => boolean) => {
+    const data = await bootstrapFromBackend();
+    if ((isCancelled && isCancelled()) || !data) return false;
+    setBackendConnected(true);
+    if (data.cities.length > 0) {
+      setCities(data.cities);
+      setSelectedCityId((prev) => {
+        if (prev === ALL_CITIES_ID) return ALL_CITIES_ID;
+        const exists = data.cities.some((c) => c.id === prev);
+        if (exists) return prev;
+        StorageService.setSelectedCityId(ALL_CITIES_ID);
+        return ALL_CITIES_ID;
+      });
+    }
+    if (data.categories.length > 0) {
+      setCategories(data.categories);
+    }
+    setProfessionals(data.professionals);
+    setBusinesses(data.businesses);
+    setRequests(data.requests);
+    if (data.user) {
+      setActiveUser(data.user);
+      setIsAuthenticated(true);
+    }
+    return true;
+  };
+
+  // Refresh state: re-hidrata da API real quando conectada (evita sobrescrever com mockData)
   const refreshAllState = () => {
+    setFavorites(StorageService.getFavorites());
+    setReviews(StorageService.getReviews());
+    setAuditLogs(StorageService.getAuditLogs());
+    if (backendConnected) {
+      void hydrateFromBackend();
+      return;
+    }
     setCities(StorageService.getCities());
     setCategories(StorageService.getCategories());
     setProfessionals(StorageService.getProfessionals());
     setBusinesses(StorageService.getBusinesses());
     setRequests(StorageService.getServiceRequests());
-    setReviews(StorageService.getReviews());
-    setFavorites(StorageService.getFavorites());
-    setAuditLogs(StorageService.getAuditLogs());
     setActiveUser(StorageService.getActiveUser());
   };
 
-  // Hidrata dados reais da API PostgreSQL no boot (cidades, bairros, categorias, anúncios e sessão)
+  // Hidrata dados reais da API PostgreSQL no boot
   useEffect(() => {
     let cancelled = false;
-    void bootstrapFromBackend().then((data) => {
-      if (cancelled || !data) return;
-      if (data.cities.length > 0) {
-        setCities(data.cities);
-        setSelectedCityId((prev) => {
-          if (prev === ALL_CITIES_ID) return ALL_CITIES_ID;
-          const exists = data.cities.some((c) => c.id === prev);
-          if (exists) return prev;
-          StorageService.setSelectedCityId(ALL_CITIES_ID);
-          return ALL_CITIES_ID;
-        });
-      }
-      if (data.categories.length > 0) {
-        setCategories(data.categories);
-      }
-      if (data.professionals.length > 0) {
-        setProfessionals(data.professionals);
-      }
-      if (data.businesses.length > 0) {
-        setBusinesses(data.businesses);
-      }
-      if (data.user) {
-        setActiveUser(data.user);
-        setIsAuthenticated(true);
-      }
-      if (data.requests.length > 0) {
-        setRequests(data.requests);
-      }
-    });
+    void hydrateFromBackend(() => cancelled);
     return () => {
       cancelled = true;
     };
@@ -594,13 +599,15 @@ export default function App() {
         onChangeCity={handleCityChange}
         onEnterMarketplace={handleEnterMarketplace}
         onProfessionalRegistered={(_newPro, newUser) => {
-          refreshAllState();
           setActiveUser(newUser);
+          setIsAuthenticated(true);
+          refreshAllState();
           handleEnterMarketplace('painel_profissional');
         }}
         onClientRegistered={(newUser, proceedToRequest, preferredCategoryId) => {
-          refreshAllState();
           setActiveUser(newUser);
+          setIsAuthenticated(true);
+          refreshAllState();
           if (proceedToRequest) {
             handleEnterMarketplace('home');
             setTargetProForRequest(null);
@@ -1180,7 +1187,10 @@ export default function App() {
                   Tente ampliar o raio de distância em km ou alterar os filtros de busca.
                 </p>
                 <button
-                  onClick={clearAllFilters}
+                  onClick={() => {
+                    clearAllFilters();
+                    handleCityIdChange(ALL_CITIES_ID);
+                  }}
                   className="px-4 py-2 bg-teal-600 text-white rounded-xl text-xs font-semibold hover:bg-teal-700 cursor-pointer"
                 >
                   Limpar Filtros
@@ -1514,7 +1524,7 @@ export default function App() {
         {/* VIEW: CLIENT ORDERS */}
         {currentTab === 'pedidos' && (
           <ClientOrdersView
-            requests={requests.filter(r => r.clienteId === activeUser.id || activeUser.role === 'cliente')}
+            requests={isAuthenticated ? requests.filter(r => r.clienteId === activeUser.id) : []}
             onOpenNewRequest={() => {
               setTargetProForRequest(null);
               setRequestModalDefaults({});
