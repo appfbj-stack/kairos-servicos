@@ -23,6 +23,7 @@ import { trackPixel } from '../utils/pixel.ts';
 interface ClientRegisterModalProps {
   isOpen: boolean;
   onClose: () => void;
+  cities: City[];
   selectedCity: City;
   onSuccess: (newUser: UserType, proceedToRequest: boolean) => void;
   onSwitchToProfessional?: () => void;
@@ -40,14 +41,19 @@ const PRESET_AVATARS = [
 export const ClientRegisterModal: React.FC<ClientRegisterModalProps> = ({
   isOpen,
   onClose,
+  cities,
   selectedCity,
   onSuccess,
   onSwitchToProfessional
 }) => {
+  const activeCities = cities.filter((c) => c.ativo);
   const [nome, setNome] = useState('');
   const [email, setEmail] = useState('');
   const [telefone, setTelefone] = useState('');
-  const [bairro, setBairro] = useState(selectedCity.bairros?.[0] || 'Campolim');
+  const [cidadeId, setCidadeId] = useState(selectedCity.id);
+  const formCity = activeCities.find((c) => c.id === cidadeId) || selectedCity;
+  const cityNeighborhoods = getCityNeighborhoods(formCity);
+  const [bairro, setBairro] = useState(cityNeighborhoods[0] || '');
   const [customBairro, setCustomBairro] = useState('');
   const [isCustomBairro, setIsCustomBairro] = useState(false);
   const [selectedAvatar, setSelectedAvatar] = useState(PRESET_AVATARS[0]);
@@ -58,10 +64,12 @@ export const ClientRegisterModal: React.FC<ClientRegisterModalProps> = ({
 
   useEffect(() => {
     if (isOpen) {
+      const nextList = getCityNeighborhoods(selectedCity);
       setNome('');
       setEmail('');
       setTelefone('');
-      setBairro(selectedCity.bairros?.[0] || 'Campolim');
+      setCidadeId(selectedCity.id);
+      setBairro(nextList[0] || '');
       setCustomBairro('');
       setIsCustomBairro(false);
       setSelectedAvatar(PRESET_AVATARS[0]);
@@ -99,7 +107,7 @@ export const ClientRegisterModal: React.FC<ClientRegisterModalProps> = ({
       return;
     }
 
-    const finalBairro = isCustomBairro ? customBairro.trim() || 'Centro' : bairro;
+    const finalBairro = (isCustomBairro ? customBairro.trim() : bairro.trim()) || 'Centro';
 
     setIsSubmitting(true);
 
@@ -108,7 +116,8 @@ export const ClientRegisterModal: React.FC<ClientRegisterModalProps> = ({
         nome: nome.trim(),
         email: email.trim() || undefined,
         whatsapp: cleanDigits,
-        cidadeId: selectedCity.id,
+        cidadeId: formCity.id,
+        bairroTexto: finalBairro,
       }).catch((err) => console.warn('[ClientRegisterModal] sync backend falhou:', err));
 
       const newUser = StorageService.registerClient({
@@ -116,7 +125,7 @@ export const ClientRegisterModal: React.FC<ClientRegisterModalProps> = ({
         email: email.trim() || undefined,
         telefone: cleanDigits,
         bairro: finalBairro,
-        cidadeId: selectedCity.id,
+        cidadeId: formCity.id,
         avatarUrl: selectedAvatar
       });
 
@@ -147,7 +156,7 @@ export const ClientRegisterModal: React.FC<ClientRegisterModalProps> = ({
                 Cadastro de Cliente
               </h2>
               <p className="text-xs text-teal-200">
-                Para solicitar orçamentos e passar serviços em {selectedCity.nome}
+                Para solicitar orçamentos e contratar serviços em Sorocaba e região
               </p>
             </div>
           </div>
@@ -172,7 +181,7 @@ export const ClientRegisterModal: React.FC<ClientRegisterModalProps> = ({
                 Cadastro Realizado com Sucesso!
               </h3>
               <p className="text-sm text-slate-600 leading-relaxed">
-                Bem-vindo(a), <strong>{createdUser.nome}</strong>! Sua conta de cliente já está ativa em <strong>{selectedCity.nome} - {createdUser.bairro}</strong>. Agora você pode solicitar serviços e falar direto pelo WhatsApp com prestadores locais.
+                Bem-vindo(a), <strong>{createdUser.nome}</strong>! Sua conta de cliente já está ativa em <strong>{formCity.nome} - {createdUser.bairro}</strong>. Agora você pode solicitar serviços e falar direto pelo WhatsApp com prestadores da região.
               </p>
             </div>
 
@@ -315,23 +324,38 @@ export const ClientRegisterModal: React.FC<ClientRegisterModalProps> = ({
             {/* City & Neighborhood */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Cidade
+                <label htmlFor="select-client-city" className="block text-xs font-bold text-slate-700 mb-1">
+                  Cidade *
                 </label>
                 <div className="relative">
-                  <MapPin className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
-                  <input
-                    type="text"
-                    disabled
-                    value={`${selectedCity.nome} - ${selectedCity.estado}`}
-                    className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 text-sm cursor-not-allowed"
-                  />
+                  <MapPin className="w-4 h-4 text-teal-600 absolute left-3 top-3 pointer-events-none" />
+                  <select
+                    id="select-client-city"
+                    required
+                    value={cidadeId}
+                    onChange={(e) => {
+                      const nextId = e.target.value;
+                      setCidadeId(nextId);
+                      const nextCity = activeCities.find((c) => c.id === nextId);
+                      const nextList = getCityNeighborhoods(nextCity);
+                      setIsCustomBairro(false);
+                      setCustomBairro('');
+                      setBairro(nextList[0] || '');
+                    }}
+                    className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 font-medium"
+                  >
+                    {activeCities.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.nome} ({c.estado}){c.cidadePrincipal ? ' — Principal' : ''}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Seu Bairro em {selectedCity.nome} *
+                  Seu bairro *
                 </label>
                 <NeighborhoodCombobox
                   id="select-client-neighborhood"
@@ -341,12 +365,18 @@ export const ClientRegisterModal: React.FC<ClientRegisterModalProps> = ({
                     setCustomBairro('');
                     setBairro(val);
                   }}
-                  neighborhoods={getCityNeighborhoods(selectedCity)}
-                  placeholder="Digite seu bairro ou clique na seta..."
+                  neighborhoods={cityNeighborhoods}
+                  placeholder={
+                    cityNeighborhoods.length > 0
+                      ? 'Digite seu bairro ou clique na seta...'
+                      : `Digite seu bairro em ${formCity.nome} (ex: Centro)`
+                  }
                   required
                 />
                 <span className="text-[10px] text-slate-400">
-                  Usado para ordenar prestadores por proximidade
+                  {cityNeighborhoods.length > 0
+                    ? `Bairros de ${formCity.nome} — ou digite outro bairro.`
+                    : `Digite livremente seu bairro em ${formCity.nome}.`}
                 </span>
               </div>
             </div>

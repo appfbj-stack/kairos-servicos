@@ -8,7 +8,7 @@
  */
 
 import { Router, type Request, type Response } from 'express';
-import { eq, and, asc } from 'drizzle-orm';
+import { eq, and, asc, desc } from 'drizzle-orm';
 import { db } from '../db/client.ts';
 import { cities, neighborhoods } from '../db/schema.ts';
 import { asyncHandler, HttpError } from '../middleware/error.ts';
@@ -25,7 +25,7 @@ router.get(
       .select()
       .from(cities)
       .where(eq(cities.ativo, true))
-      .orderBy(asc(cities.nome));
+      .orderBy(desc(cities.cidadePrincipal), asc(cities.nome));
     return res.json({ cities: rows });
   }),
 );

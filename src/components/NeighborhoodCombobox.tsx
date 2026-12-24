@@ -88,6 +88,30 @@ export const NeighborhoodCombobox: React.FC<NeighborhoodComboboxProps> = ({
     setIsSearching(false);
   };
 
+  // Quando a cidade não tem lista fixa de bairros, permite digitação livre direta.
+  if (neighborhoods.length === 0) {
+    return (
+      <div ref={containerRef} className={`relative ${className}`}>
+        <div className="relative flex items-center">
+          <MapPin className="w-4 h-4 text-teal-600 absolute left-3 pointer-events-none" />
+          <input
+            id={id}
+            type="text"
+            required={required}
+            value={value}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              onChange(e.target.value);
+            }}
+            placeholder={placeholder || 'Digite seu bairro (ex: Centro)'}
+            autoComplete="off"
+            className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500"
+          />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div ref={containerRef} className={`relative ${className}`}>
       <div className="relative flex items-center">

@@ -74,6 +74,7 @@ export const AuthApi = {
     role?: 'cliente' | 'profissional' | 'empresa';
     cityId?: string;
     neighborhoodId?: string;
+    bairroTexto?: string;
   }) => request<{ user: import('../types.ts').User; token: string }>('POST', '/auth/register', data),
   logout: () => request<{ ok: true }>('POST', '/auth/logout'),
 };

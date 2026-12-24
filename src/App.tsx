@@ -38,7 +38,7 @@ import {
 import { StorageService } from './services/storage.ts';
 import { bootstrapFromBackend } from './services/backendSync.ts';
 import * as api from './services/api.ts';
-import { getCityNeighborhoods } from './data/sorocabaNeighborhoods.ts';
+import { getCityNeighborhoods, ALL_CITIES_ID, normalizeText } from './data/sorocabaNeighborhoods.ts';
 
 // Components
 import { Navbar } from './components/Navbar.tsx';
@@ -178,10 +178,26 @@ export default function App() {
     }, 3500);
   };
 
-  // Selected city object
-  const selectedCity = useMemo(() => {
-    return cities.find(c => c.id === selectedCityId) || cities[0];
+  // Garante título da aba unificado para home, ?lp=profissionais e ?lp=clientes
+  useEffect(() => {
+    document.title = 'Kairós Serviços — Profissionais & Lojas Locais em Sorocaba e Região';
+  }, [currentTab, landingAudience]);
+
+  // Active city filter (null = Todas as cidades da região) + fallback city for forms/modals
+  const activeFilterCity = useMemo(() => {
+    if (!selectedCityId || selectedCityId === ALL_CITIES_ID) return null;
+    return cities.find(c => c.id === selectedCityId) || null;
   }, [cities, selectedCityId]);
+
+  const selectedCity = useMemo(() => {
+    return activeFilterCity || cities.find(c => c.cidadePrincipal) || cities[0];
+  }, [cities, activeFilterCity]);
+
+  const locationLabel = activeFilterCity ? activeFilterCity.nome : 'Sorocaba e região';
+
+  const getCityNameById = (cityId: string) => {
+    return cities.find(c => c.id === cityId)?.nome;
+  };
 
   // Current active professional if the logged-in user is a pro
   const activeProfessional = useMemo(() => {
@@ -199,15 +215,37 @@ export default function App() {
     );
   }, [businesses, activeUser]);
 
-  // Businesses belonging to selected city (for carousel & counts)
+  // Businesses belonging to selected city (or all regional cities)
   const cityBusinesses = useMemo(() => {
-    return businesses.filter(b => b.cidadeId === selectedCityId && b.status !== 'BLOQUEADO');
-  }, [businesses, selectedCityId]);
+    return businesses.filter(
+      b => (!activeFilterCity || b.cidadeId === activeFilterCity.id) && b.status !== 'BLOQUEADO',
+    );
+  }, [businesses, activeFilterCity]);
 
-  // Active professionals count in selected city
+  // Active professionals count in selected city (or all regional cities, including neighboring-city pros)
   const activeCityProsCount = useMemo(() => {
-    return professionals.filter(p => p.cidadeId === selectedCityId && p.status !== 'BLOQUEADO').length;
-  }, [professionals, selectedCityId]);
+    return professionals.filter(
+      p =>
+        (!activeFilterCity || p.cidadeId === activeFilterCity.id || Boolean(p.atendeCidadesVizinhas)) &&
+        p.status !== 'BLOQUEADO',
+    ).length;
+  }, [professionals, activeFilterCity]);
+
+  // Bairro options for the currently selected city (clean, without "(Região)" cities)
+  const filterNeighborhoodOptions = useMemo(() => {
+    if (!activeFilterCity) return [];
+    const base = getCityNeighborhoods(activeFilterCity);
+    if (base.length > 0) return base;
+    // Para cidades sem lista fixa, mostra apenas bairros reais já cadastrados naquela cidade
+    const dynamic = new Set<string>();
+    for (const p of professionals) {
+      if (p.cidadeId === activeFilterCity.id && p.bairroBase?.trim()) dynamic.add(p.bairroBase.trim());
+    }
+    for (const b of businesses) {
+      if (b.cidadeId === activeFilterCity.id && b.bairro?.trim()) dynamic.add(b.bairro.trim());
+    }
+    return Array.from(dynamic).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  }, [activeFilterCity, professionals, businesses]);
 
   // Refresh all state from localStorage
   const refreshAllState = () => {
@@ -230,11 +268,11 @@ export default function App() {
       if (data.cities.length > 0) {
         setCities(data.cities);
         setSelectedCityId((prev) => {
+          if (prev === ALL_CITIES_ID) return ALL_CITIES_ID;
           const exists = data.cities.some((c) => c.id === prev);
           if (exists) return prev;
-          const primary = data.cities.find((c) => c.cidadePrincipal) ?? data.cities[0];
-          StorageService.setSelectedCityId(primary.id);
-          return primary.id;
+          StorageService.setSelectedCityId(ALL_CITIES_ID);
+          return ALL_CITIES_ID;
         });
       }
       if (data.categories.length > 0) {
@@ -300,10 +338,14 @@ export default function App() {
     setFavorites(StorageService.getFavorites());
   };
 
-  const handleCityChange = (city: City) => {
-    setSelectedCityId(city.id);
-    StorageService.setSelectedCityId(city.id);
+  const handleCityIdChange = (cityId: string) => {
+    setSelectedCityId(cityId);
+    StorageService.setSelectedCityId(cityId);
     setSelectedNeighborhood(null);
+  };
+
+  const handleCityChange = (city: City) => {
+    handleCityIdChange(city.id);
   };
 
   // Calculate distance in km from user's current location to each professional
@@ -336,21 +378,22 @@ export default function App() {
         if (dist === undefined || dist > distanceFilter.maxDistanceKm) {
           return false;
         }
-      } else {
-        // City filter applies when not constrained to a specific GPS radius
-        if (pro.cidadeId !== selectedCityId) return false;
+      } else if (activeFilterCity) {
+        // City filter applies when a specific city is chosen (keeps pros who also serve neighboring cities)
+        if (pro.cidadeId !== activeFilterCity.id && !pro.atendeCidadesVizinhas) return false;
       }
 
       // Category
       if (selectedCategoryId && pro.categoriaId !== selectedCategoryId) return false;
 
-      // Neighborhood
-      if (
-        selectedNeighborhood &&
-        !pro.bairrosAtendidos.includes(selectedNeighborhood) &&
-        pro.bairroBase !== selectedNeighborhood
-      ) {
-        return false;
+      // Neighborhood (normalized match so free-text regional neighborhoods match cleanly)
+      if (selectedNeighborhood && selectedNeighborhood.trim()) {
+        const nq = normalizeText(selectedNeighborhood);
+        const matchesBase = normalizeText(pro.bairroBase || '').includes(nq);
+        const matchesServed = pro.bairrosAtendidos.some(b => normalizeText(b).includes(nq));
+        if (!matchesBase && !matchesServed) {
+          return false;
+        }
       }
 
       // Available now
@@ -383,6 +426,14 @@ export default function App() {
         }
       }
 
+      // When a specific city is filtered, prioritize professionals based in that city before neighboring-city pros
+      if (activeFilterCity) {
+        const aLocal = a.cidadeId === activeFilterCity.id;
+        const bLocal = b.cidadeId === activeFilterCity.id;
+        if (aLocal && !bLocal) return -1;
+        if (!aLocal && bLocal) return 1;
+      }
+
       // Prioritize available now, then rating
       if (a.disponivelAgora && !b.disponivelAgora) return -1;
       if (!a.disponivelAgora && b.disponivelAgora) return 1;
@@ -390,7 +441,7 @@ export default function App() {
     });
   }, [
     professionals,
-    selectedCityId,
+    activeFilterCity,
     selectedCategoryId,
     selectedNeighborhood,
     filterAvailableNowOnly,
@@ -406,14 +457,17 @@ export default function App() {
     return businesses.filter(biz => {
       if (biz.status === 'BLOQUEADO') return false;
 
-      // City
-      if (biz.cidadeId !== selectedCityId) return false;
+      // City (when filtered)
+      if (activeFilterCity && biz.cidadeId !== activeFilterCity.id) return false;
 
       // Category
       if (selectedCategoryId && biz.categoriaId !== selectedCategoryId) return false;
 
-      // Neighborhood
-      if (selectedNeighborhood && biz.bairro !== selectedNeighborhood) return false;
+      // Neighborhood (normalized match)
+      if (selectedNeighborhood && selectedNeighborhood.trim()) {
+        const nq = normalizeText(selectedNeighborhood);
+        if (!normalizeText(biz.bairro || '').includes(nq)) return false;
+      }
 
       // Rating
       if (minRatingFilter > 0 && biz.notaMedia < minRatingFilter) return false;
@@ -437,18 +491,21 @@ export default function App() {
       if (!a.patrocinada && b.patrocinada) return 1;
       return b.notaMedia - a.notaMedia;
     });
-  }, [businesses, selectedCityId, selectedCategoryId, selectedNeighborhood, minRatingFilter, searchQuery]);
+  }, [businesses, activeFilterCity, selectedCategoryId, selectedNeighborhood, minRatingFilter, searchQuery]);
 
   // Professional count per category
   const proCountsPerCategory = useMemo(() => {
     const counts: Record<string, number> = {};
     for (const pro of professionals) {
-      if (pro.cidadeId === selectedCityId && pro.status !== 'BLOQUEADO') {
+      if (
+        (!activeFilterCity || pro.cidadeId === activeFilterCity.id || Boolean(pro.atendeCidadesVizinhas)) &&
+        pro.status !== 'BLOQUEADO'
+      ) {
         counts[pro.categoriaId] = (counts[pro.categoriaId] || 0) + 1;
       }
     }
     return counts;
-  }, [professionals, selectedCityId]);
+  }, [professionals, activeFilterCity]);
 
   const getCategoryName = (catId: string) => {
     return categories.find(c => c.id === catId)?.nome || 'Especialidade';
@@ -599,8 +656,9 @@ export default function App() {
         setCurrentTab={setCurrentTab}
         activeUser={activeUser}
         isAuthenticated={isAuthenticated}
-        selectedCity={selectedCity}
-        setSelectedCity={handleCityChange}
+        selectedCityId={selectedCityId}
+        selectedCity={activeFilterCity}
+        onSelectCityId={handleCityIdChange}
         cities={cities}
         favoritesCount={favorites.length}
         openOrdersCount={requests.filter(r => r.status === 'aberto' || r.status === 'profissional_interessado').length}
@@ -628,7 +686,8 @@ export default function App() {
           <div className="space-y-6">
             {/* Hero & Search Banner */}
             <HeroSearch
-              selectedCity={selectedCity}
+              selectedCity={activeFilterCity}
+              locationLabel={locationLabel}
               categories={categories}
               onSearch={handleHeroSearch}
               onSelectCategory={(catId) => {
@@ -675,7 +734,7 @@ export default function App() {
                     <span>Destaques com Disponibilidade Imediata</span>
                   </div>
                   <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
-                    Profissionais em Destaque em {selectedCity.nome}
+                    Profissionais em Destaque em {locationLabel}
                   </h2>
                 </div>
 
@@ -711,7 +770,7 @@ export default function App() {
             <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 border-t border-slate-200/80">
               <BusinessCarousel
                 businesses={cityBusinesses}
-                cityName={selectedCity.nome}
+                cityName={locationLabel}
                 onViewProfile={(b) => setSelectedBizForModal(b)}
                 onOpenRegisterModal={() => setIsBusinessRegisterModalOpen(true)}
                 getCategoryName={getCategoryName}
@@ -722,7 +781,7 @@ export default function App() {
                   onClick={() => setCurrentTab('empresas')}
                   className="text-xs font-bold text-amber-700 hover:text-amber-800 flex items-center gap-1 cursor-pointer"
                 >
-                  <span>Ver todas as lojas e filtrar por bairro em {selectedCity.nome}</span>
+                  <span>Ver todas as lojas e filtrar por cidade e bairro em {locationLabel}</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </div>
@@ -736,7 +795,7 @@ export default function App() {
                   <span>Transparência Total • Sem Surpresas</span>
                 </div>
                 <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-                  O que o Kairós Serviços oferece em {selectedCity.nome}
+                  O que o Kairós Serviços oferece em {locationLabel}
                 </h2>
                 <p className="text-sm text-slate-600 mt-1.5">
                   Veja exatamente o que é gratuito, como funcionam os planos e o que cada perfil pode fazer na plataforma.
@@ -884,7 +943,7 @@ export default function App() {
                     <span>Profissionais: 5 Créditos Grátis • Lojas: {brlMes}</span>
                   </div>
                   <h3 className="text-2xl font-extrabold text-white">
-                    Você é profissional autônomo ou tem uma loja em {selectedCity.nome}?
+                    Você é profissional autônomo ou tem uma loja em {locationLabel}?
                   </h3>
                   <p className="text-sm text-teal-100 leading-relaxed">
                     Profissionais começam com 5 créditos grátis e planos a partir de R$ 29,90/mês. Lojas e comércios locais anunciam com banner, WhatsApp direto e mapa por {brlMes}.
@@ -927,10 +986,10 @@ export default function App() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">
-                  Profissionais Autônomos em {selectedCity.nome}
+                  Profissionais Autônomos em {locationLabel}
                 </h1>
                 <p className="text-sm text-slate-500">
-                  Encontre eletricistas, encanadores, diaristas e especialistas verificados com WhatsApp direto.
+                  Encontre eletricistas, encanadores, diaristas e especialistas verificados em Sorocaba e região com WhatsApp direto.
                 </p>
               </div>
 
@@ -957,9 +1016,9 @@ export default function App() {
               onUpdateFilter={(patch) => setDistanceFilter((prev) => ({ ...prev, ...patch }))}
             />
 
-            {/* Filter Toolbar */}
+            {/* Filter Toolbar — Busca em duas partes: Cidade + Bairro */}
             <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-xs space-y-3">
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                 {/* Search Text Input */}
                 <div className="relative">
                   <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
@@ -967,7 +1026,7 @@ export default function App() {
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Buscar por nome, serviço ou especialidade..."
+                    placeholder="Buscar por nome ou serviço..."
                     className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-teal-500"
                   />
                 </div>
@@ -988,20 +1047,53 @@ export default function App() {
                   </select>
                 </div>
 
-                {/* Neighborhood Dropdown */}
+                {/* City Dropdown */}
                 <div>
                   <select
-                    value={selectedNeighborhood || ''}
-                    onChange={(e) => setSelectedNeighborhood(e.target.value || null)}
-                    className="w-full py-2 px-3 rounded-xl border border-slate-300 text-xs bg-white focus:ring-2 focus:ring-teal-500"
+                    id="filter-pro-city"
+                    value={selectedCityId}
+                    onChange={(e) => handleCityIdChange(e.target.value)}
+                    className="w-full py-2 px-3 rounded-xl border border-slate-300 text-xs bg-white focus:ring-2 focus:ring-teal-500 font-medium"
                   >
-                    <option value="">Todos os Bairros de {selectedCity.nome}</option>
-                    {getCityNeighborhoods(selectedCity).map((b: string, idx: number) => (
-                      <option key={idx} value={b}>
-                        {b}
+                    <option value={ALL_CITIES_ID}>Todas as cidades da região</option>
+                    {cities.filter(c => c.ativo).map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.nome} ({c.estado}){c.cidadePrincipal ? ' — Principal' : ''}
                       </option>
                     ))}
                   </select>
+                </div>
+
+                {/* Neighborhood Filter (changes by city; clean, no "(Região)" cities) */}
+                <div>
+                  {filterNeighborhoodOptions.length > 0 ? (
+                    <select
+                      id="filter-pro-neighborhood"
+                      value={selectedNeighborhood || ''}
+                      onChange={(e) => setSelectedNeighborhood(e.target.value || null)}
+                      className="w-full py-2 px-3 rounded-xl border border-slate-300 text-xs bg-white focus:ring-2 focus:ring-teal-500"
+                    >
+                      <option value="">Todos os bairros de {activeFilterCity?.nome}</option>
+                      {filterNeighborhoodOptions.map((b: string, idx: number) => (
+                        <option key={idx} value={b}>
+                          {b}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      id="filter-pro-neighborhood"
+                      type="text"
+                      value={selectedNeighborhood || ''}
+                      onChange={(e) => setSelectedNeighborhood(e.target.value || null)}
+                      placeholder={
+                        activeFilterCity
+                          ? `Filtrar bairro em ${activeFilterCity.nome}...`
+                          : 'Filtrar por bairro (ex: Centro)...'
+                      }
+                      className="w-full py-2 px-3 rounded-xl border border-slate-300 text-xs bg-white focus:ring-2 focus:ring-teal-500"
+                    />
+                  )}
                 </div>
 
                 {/* Quick Filters */}
@@ -1018,9 +1110,12 @@ export default function App() {
                     <span>Disponível Agora</span>
                   </button>
 
-                  {(searchQuery || selectedCategoryId || selectedNeighborhood || filterAvailableNowOnly || minRatingFilter > 0) && (
+                  {(searchQuery || selectedCategoryId || selectedNeighborhood || activeFilterCity || filterAvailableNowOnly || minRatingFilter > 0) && (
                     <button
-                      onClick={clearAllFilters}
+                      onClick={() => {
+                        clearAllFilters();
+                        handleCityIdChange(ALL_CITIES_ID);
+                      }}
                       className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
                       title="Limpar todos os filtros"
                     >
@@ -1035,7 +1130,7 @@ export default function App() {
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 px-1">
               <div className="flex items-center gap-2 flex-wrap">
                 <span>
-                  Mostrando <strong>{filteredProfessionals.length}</strong> profissionais em {selectedCity.nome}
+                  Mostrando <strong>{filteredProfessionals.length}</strong> profissionais em {locationLabel}
                 </span>
 
                 {distanceFilter.enabled && userLocation && (
@@ -1119,7 +1214,7 @@ export default function App() {
             {/* Top Carousel of Advertisements & Sponsored Stores */}
             <BusinessCarousel
               businesses={cityBusinesses}
-              cityName={selectedCity.nome}
+              cityName={locationLabel}
               onViewProfile={(b) => setSelectedBizForModal(b)}
               onOpenRegisterModal={() => setIsBusinessRegisterModalOpen(true)}
               getCategoryName={getCategoryName}
@@ -1130,7 +1225,7 @@ export default function App() {
               <div>
                 <h1 className="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
                   <Store className="w-6 h-6 text-amber-600" />
-                  <span>Guia de Empresas & Comércios Locais em {selectedCity.nome}</span>
+                  <span>Guia de Empresas & Comércios Locais em {locationLabel}</span>
                 </h1>
                 <p className="text-sm text-slate-600 mt-1">
                   Ache a loja mais perto da sua casa, confira o endereço no mapa e faça seu pedido direto pelo WhatsApp!
@@ -1147,20 +1242,31 @@ export default function App() {
               </button>
             </div>
 
-            {/* Neighborhood Quick Filter Pills */}
+            {/* City Quick Filter Pills (shows clean neighborhoods only when a city with neighborhoods is chosen) */}
             <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
                   <MapPin className="w-4 h-4 text-teal-600" />
-                  <span>Filtrar por Bairro em {selectedCity.nome} (Ache perto de você):</span>
+                  <span>
+                    {activeFilterCity && filterNeighborhoodOptions.length > 0
+                      ? `Filtrar por Bairro em ${activeFilterCity.nome}:`
+                      : 'Filtrar por Cidade da Região:'}
+                  </span>
                 </div>
 
-                {selectedNeighborhood && (
+                {(selectedNeighborhood || activeFilterCity) && (
                   <button
-                    onClick={() => setSelectedNeighborhood(null)}
+                    onClick={() => {
+                      setSelectedNeighborhood(null);
+                      if (!selectedNeighborhood) handleCityIdChange(ALL_CITIES_ID);
+                    }}
                     className="text-xs text-amber-700 font-bold hover:underline flex items-center gap-1 cursor-pointer"
                   >
-                    <span>Limpar bairro ({selectedNeighborhood})</span>
+                    <span>
+                      {selectedNeighborhood
+                        ? `Limpar bairro (${selectedNeighborhood})`
+                        : 'Ver todas as cidades'}
+                    </span>
                     <X className="w-3.5 h-3.5" />
                   </button>
                 )}
@@ -1168,50 +1274,91 @@ export default function App() {
 
               {/* Horizontal scrollable pills */}
               <div className="flex items-center gap-2 overflow-x-auto pb-1.5 scrollbar-thin">
-                <button
-                  onClick={() => setSelectedNeighborhood(null)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition shrink-0 cursor-pointer ${
-                    !selectedNeighborhood
-                      ? 'bg-amber-600 text-white shadow-xs'
-                      : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-                  }`}
-                >
-                  Todos os Bairros
-                </button>
-
-                {getCityNeighborhoods(selectedCity).slice(0, 20).map((bairroName: string, idx: number) => {
-                  const isSelected = selectedNeighborhood === bairroName;
-                  const count = businesses.filter(
-                    b => b.cidadeId === selectedCityId && b.bairro === bairroName && b.status === 'ATIVO'
-                  ).length;
-
-                  return (
+                {activeFilterCity && filterNeighborhoodOptions.length > 0 ? (
+                  <>
                     <button
-                      key={idx}
-                      onClick={() => setSelectedNeighborhood(isSelected ? null : bairroName)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shrink-0 cursor-pointer ${
-                        isSelected
+                      onClick={() => setSelectedNeighborhood(null)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition shrink-0 cursor-pointer ${
+                        !selectedNeighborhood
                           ? 'bg-amber-600 text-white shadow-xs'
-                          : 'bg-slate-100 hover:bg-amber-50 hover:text-amber-900 text-slate-700'
+                          : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
                       }`}
                     >
-                      <span>{bairroName}</span>
-                      {count > 0 && (
-                        <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-black ${
-                          isSelected ? 'bg-amber-700 text-white' : 'bg-slate-200 text-slate-700'
-                        }`}>
-                          {count}
-                        </span>
-                      )}
+                      Todos os Bairros
                     </button>
-                  );
-                })}
+
+                    {filterNeighborhoodOptions.slice(0, 20).map((bairroName: string, idx: number) => {
+                      const isSelected = selectedNeighborhood === bairroName;
+                      const count = businesses.filter(
+                        b => b.cidadeId === activeFilterCity.id && b.bairro === bairroName && b.status === 'ATIVO'
+                      ).length;
+
+                      return (
+                        <button
+                          key={idx}
+                          onClick={() => setSelectedNeighborhood(isSelected ? null : bairroName)}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shrink-0 cursor-pointer ${
+                            isSelected
+                              ? 'bg-amber-600 text-white shadow-xs'
+                              : 'bg-slate-100 hover:bg-amber-50 hover:text-amber-900 text-slate-700'
+                          }`}
+                        >
+                          <span>{bairroName}</span>
+                          {count > 0 && (
+                            <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-black ${
+                              isSelected ? 'bg-amber-700 text-white' : 'bg-slate-200 text-slate-700'
+                            }`}>
+                              {count}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </>
+                ) : (
+                  <>
+                    <button
+                      onClick={() => handleCityIdChange(ALL_CITIES_ID)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition shrink-0 cursor-pointer ${
+                        !activeFilterCity
+                          ? 'bg-amber-600 text-white shadow-xs'
+                          : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                      }`}
+                    >
+                      Todas as cidades da região
+                    </button>
+                    {cities.filter(c => c.ativo).map((c) => {
+                      const isSelected = activeFilterCity?.id === c.id;
+                      const count = businesses.filter(b => b.cidadeId === c.id && b.status === 'ATIVO').length;
+                      return (
+                        <button
+                          key={c.id}
+                          onClick={() => handleCityIdChange(isSelected ? ALL_CITIES_ID : c.id)}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shrink-0 cursor-pointer ${
+                            isSelected
+                              ? 'bg-amber-600 text-white shadow-xs'
+                              : 'bg-slate-100 hover:bg-amber-50 hover:text-amber-900 text-slate-700'
+                          }`}
+                        >
+                          <span>{c.nome}</span>
+                          {count > 0 && (
+                            <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-black ${
+                              isSelected ? 'bg-amber-700 text-white' : 'bg-slate-200 text-slate-700'
+                            }`}>
+                              {count}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </>
+                )}
               </div>
             </div>
 
-            {/* Filter toolbar: Search, Category, Full Neighborhood dropdown */}
+            {/* Filter toolbar: Search, Category, City, Neighborhood */}
             <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-xs space-y-3">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 <div className="relative">
                   <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
                   <input
@@ -1240,28 +1387,63 @@ export default function App() {
 
                 <div>
                   <select
-                    value={selectedNeighborhood || ''}
-                    onChange={(e) => setSelectedNeighborhood(e.target.value || null)}
+                    id="filter-biz-city"
+                    value={selectedCityId}
+                    onChange={(e) => handleCityIdChange(e.target.value)}
                     className="w-full py-2 px-3 rounded-xl border border-slate-300 text-xs bg-white focus:ring-2 focus:ring-amber-500 font-medium"
                   >
-                    <option value="">Todos os Bairros de {selectedCity.nome}</option>
-                    {getCityNeighborhoods(selectedCity).map((b: string, idx: number) => (
-                      <option key={idx} value={b}>
-                        {b}
+                    <option value={ALL_CITIES_ID}>Todas as cidades da região</option>
+                    {cities.filter(c => c.ativo).map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.nome} ({c.estado}){c.cidadePrincipal ? ' — Principal' : ''}
                       </option>
                     ))}
                   </select>
+                </div>
+
+                <div>
+                  {filterNeighborhoodOptions.length > 0 ? (
+                    <select
+                      id="filter-biz-neighborhood"
+                      value={selectedNeighborhood || ''}
+                      onChange={(e) => setSelectedNeighborhood(e.target.value || null)}
+                      className="w-full py-2 px-3 rounded-xl border border-slate-300 text-xs bg-white focus:ring-2 focus:ring-amber-500 font-medium"
+                    >
+                      <option value="">Todos os bairros de {activeFilterCity?.nome}</option>
+                      {filterNeighborhoodOptions.map((b: string, idx: number) => (
+                        <option key={idx} value={b}>
+                          {b}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      id="filter-biz-neighborhood"
+                      type="text"
+                      value={selectedNeighborhood || ''}
+                      onChange={(e) => setSelectedNeighborhood(e.target.value || null)}
+                      placeholder={
+                        activeFilterCity
+                          ? `Filtrar bairro em ${activeFilterCity.nome}...`
+                          : 'Filtrar por bairro (ex: Centro)...'
+                      }
+                      className="w-full py-2 px-3 rounded-xl border border-slate-300 text-xs bg-white focus:ring-2 focus:ring-amber-500"
+                    />
+                  )}
                 </div>
               </div>
 
               {/* Status banner */}
               <div className="flex items-center justify-between text-xs text-slate-600 pt-1 border-t border-slate-100">
                 <span>
-                  Mostrando <strong>{filteredBusinesses.length} comércios</strong> {selectedNeighborhood ? `no bairro ${selectedNeighborhood}` : `em ${selectedCity.nome}`}.
+                  Mostrando <strong>{filteredBusinesses.length} comércios</strong> {selectedNeighborhood ? `no bairro ${selectedNeighborhood}` : `em ${locationLabel}`}.
                 </span>
-                {(searchQuery || selectedCategoryId || selectedNeighborhood) && (
+                {(searchQuery || selectedCategoryId || selectedNeighborhood || activeFilterCity) && (
                   <button
-                    onClick={clearAllFilters}
+                    onClick={() => {
+                      clearAllFilters();
+                      handleCityIdChange(ALL_CITIES_ID);
+                    }}
                     className="text-amber-700 font-bold hover:underline cursor-pointer"
                   >
                     Limpar todos os filtros
@@ -1280,10 +1462,13 @@ export default function App() {
                 </p>
                 <div className="flex flex-col sm:flex-row items-center justify-center gap-2">
                   <button
-                    onClick={clearAllFilters}
+                    onClick={() => {
+                      clearAllFilters();
+                      handleCityIdChange(ALL_CITIES_ID);
+                    }}
                     className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-semibold cursor-pointer"
                   >
-                    Ver Todas as Lojas de {selectedCity.nome}
+                    Ver Todas as Lojas da Região
                   </button>
                   <button
                     onClick={() => setIsBusinessRegisterModalOpen(true)}
@@ -1407,6 +1592,7 @@ export default function App() {
       <ClientRegisterModal
         isOpen={isRegisterClientModalOpen}
         onClose={() => setIsRegisterClientModalOpen(false)}
+        cities={cities}
         selectedCity={selectedCity}
         onSwitchToProfessional={() => {
           setIsRegisterClientModalOpen(false);
@@ -1432,6 +1618,7 @@ export default function App() {
         isOpen={isRegisterProModalOpen}
         onClose={() => setIsRegisterProModalOpen(false)}
         categories={categories}
+        cities={cities}
         selectedCity={selectedCity}
         onSwitchToClient={() => {
           setIsRegisterProModalOpen(false);
@@ -1479,6 +1666,7 @@ export default function App() {
         isOpen={isBusinessRegisterModalOpen}
         onClose={() => setIsBusinessRegisterModalOpen(false)}
         categories={categories}
+        cities={cities}
         selectedCity={selectedCity}
         onSuccess={() => {
           refreshAllState();

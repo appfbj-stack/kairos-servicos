@@ -28,6 +28,7 @@ interface ProfessionalRegisterModalProps {
   isOpen: boolean;
   onClose: () => void;
   categories: ServiceCategory[];
+  cities: City[];
   selectedCity: City;
   onSuccess: (professional: Professional, user: User) => void;
   onSwitchToClient?: () => void;
@@ -153,11 +154,15 @@ export const ProfessionalRegisterModal: React.FC<ProfessionalRegisterModalProps>
   isOpen,
   onClose,
   categories,
+  cities,
   selectedCity,
   onSuccess,
   onSwitchToClient
 }) => {
-  const cityNeighborhoods = getCityNeighborhoods(selectedCity);
+  const activeCities = cities.filter((c) => c.ativo);
+  const [cidadeId, setCidadeId] = useState(selectedCity.id);
+  const formCity = activeCities.find((c) => c.id === cidadeId) || selectedCity;
+  const cityNeighborhoods = getCityNeighborhoods(formCity);
 
   const getSuggestionsForCategory = (catId: string): string[] => {
     if (CATEGORY_SUGGESTIONS[catId]) return CATEGORY_SUGGESTIONS[catId];
@@ -171,10 +176,11 @@ export const ProfessionalRegisterModal: React.FC<ProfessionalRegisterModalProps>
   const [email, setEmail] = useState('');
   const [categoriaId, setCategoriaId] = useState(categories[0]?.id || 'cat-eletrica');
   const [tituloProfissional, setTituloProfissional] = useState('');
-  const [bairroBase, setBairroBase] = useState(cityNeighborhoods.includes('Campolim') ? 'Campolim' : (cityNeighborhoods[0] || 'Centro'));
-  const [bairrosAtendidos, setBairrosAtendidos] = useState<string[]>([cityNeighborhoods.includes('Campolim') ? 'Campolim' : (cityNeighborhoods[0] || 'Centro')]);
+  const [bairroBase, setBairroBase] = useState(cityNeighborhoods.includes('Campolim') ? 'Campolim' : (cityNeighborhoods[0] || ''));
+  const [bairrosAtendidos, setBairrosAtendidos] = useState<string[]>(cityNeighborhoods.includes('Campolim') ? ['Campolim'] : (cityNeighborhoods[0] ? [cityNeighborhoods[0]] : []));
   const [bairroFiltroMulti, setBairroFiltroMulti] = useState('');
   const [atendeTodaCidade, setAtendeTodaCidade] = useState(true);
+  const [atendeCidadesVizinhas, setAtendeCidadesVizinhas] = useState(false);
   const [selectedAvatar, setSelectedAvatar] = useState(PRESET_AVATARS[0].url);
   const [customAvatarUrl, setCustomAvatarUrl] = useState('');
   const [servicos, setServicos] = useState<string[]>([
@@ -210,12 +216,14 @@ export const ProfessionalRegisterModal: React.FC<ProfessionalRegisterModalProps>
       setNome('');
       setWhatsapp('');
       setEmail('');
+      setCidadeId(selectedCity.id);
       setCategoriaId(firstCat);
       setTituloProfissional('');
       setBairroBase(firstNeighborhood);
-      setBairrosAtendidos([firstNeighborhood]);
+      setBairrosAtendidos(firstNeighborhood ? [firstNeighborhood] : []);
       setBairroFiltroMulti('');
       setAtendeTodaCidade(true);
+      setAtendeCidadesVizinhas(false);
       setSelectedAvatar(PRESET_AVATARS[0].url);
       setCustomAvatarUrl('');
       setServicos([firstSuggestion]);
@@ -314,16 +322,17 @@ export const ProfessionalRegisterModal: React.FC<ProfessionalRegisterModalProps>
     setIsSubmitting(true);
 
     try {
+      const cleanBairroBase = bairroBase.trim() || 'Centro';
       const finalBairros = atendeTodaCidade
-        ? cityNeighborhoods
+        ? (cityNeighborhoods.length > 0 ? cityNeighborhoods : [cleanBairroBase])
         : bairrosAtendidos.length > 0
         ? bairrosAtendidos
-        : [bairroBase];
+        : [cleanBairroBase];
 
       const avatar = customAvatarUrl.trim() || selectedAvatar;
       const descricaoFinal =
         descricao.trim() ||
-        `Profissional dedicado com ampla experiência em ${selectedCity.nome} e região. Atendimento rápido, com garantia e orçamento direto pelo WhatsApp.`;
+        `Profissional dedicado com ampla experiência em ${formCity.nome}${atendeCidadesVizinhas ? ' e cidades vizinhas' : ''}. Atendimento rápido, com garantia e orçamento direto pelo WhatsApp.`;
 
       await syncProfessionalRegistrationToBackend({
         nome: nome.trim(),
@@ -331,7 +340,10 @@ export const ProfessionalRegisterModal: React.FC<ProfessionalRegisterModalProps>
         whatsapp,
         telefone: whatsapp,
         categoriaId,
-        cidadeId: selectedCity.id,
+        cidadeId: formCity.id,
+        bairroTexto: cleanBairroBase,
+        atendeTodaCidade,
+        atendeCidadesVizinhas,
         descricao: descricaoFinal,
         servicos,
       }).catch((err) => console.warn('[ProfessionalRegisterModal] sync backend falhou:', err));
@@ -343,10 +355,13 @@ export const ProfessionalRegisterModal: React.FC<ProfessionalRegisterModalProps>
         servicos,
         descricao: descricaoFinal,
         bairrosAtendidos: finalBairros,
-        bairroBase,
+        bairroBase: cleanBairroBase,
+        atendeTodaCidade,
+        atendeCidadesVizinhas,
+        cidadeNome: formCity.nome,
         whatsapp,
         telefone: whatsapp,
-        cidadeId: selectedCity.id,
+        cidadeId: formCity.id,
         fotoUrl: avatar,
         status: 'ATIVO',
         email: email.trim() || undefined
@@ -400,7 +415,7 @@ export const ProfessionalRegisterModal: React.FC<ProfessionalRegisterModalProps>
             Cadastro de Prestador de Serviços
           </h2>
           <p className="text-xs sm:text-sm text-teal-100 mt-1 max-w-lg">
-            Cadastre-se sem pagar nada e ganhe 5 créditos grátis (5 telefones de clientes) para testar em {selectedCity.nome} e fechar seus primeiros serviços.
+            Cadastre-se sem pagar nada e ganhe 5 créditos grátis (5 telefones de clientes) para testar em Sorocaba e região e fechar seus primeiros serviços.
           </p>
         </div>
 
@@ -416,7 +431,7 @@ export const ProfessionalRegisterModal: React.FC<ProfessionalRegisterModalProps>
                 Parabéns, {registeredResult.professional.nome}!
               </h3>
               <p className="text-sm text-slate-600 max-w-md mx-auto">
-                Seu perfil de <strong>{registeredResult.professional.tituloProfissional}</strong> já está ativo no marketplace de {selectedCity.nome}.
+                Seu perfil de <strong>{registeredResult.professional.tituloProfissional}</strong> já está ativo no marketplace em <strong>{formCity.nome}</strong>{atendeCidadesVizinhas ? ' e cidades vizinhas' : ''}.
               </p>
             </div>
 
@@ -628,47 +643,94 @@ export const ProfessionalRegisterModal: React.FC<ProfessionalRegisterModalProps>
                 </div>
               </div>
 
-              {/* Bairro Base */}
+              {/* Cidade e Bairro base */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
+                  <label htmlFor="pro-cidade" className="block text-xs font-semibold text-slate-700 mb-1">
+                    Cidade <span className="text-rose-500">*</span>
+                  </label>
+                  <select
+                    id="pro-cidade"
+                    required
+                    value={cidadeId}
+                    onChange={(e) => {
+                      const nextId = e.target.value;
+                      setCidadeId(nextId);
+                      const nextCity = activeCities.find((c) => c.id === nextId);
+                      const nextList = getCityNeighborhoods(nextCity);
+                      const nextDefault = nextList.includes('Campolim') ? 'Campolim' : (nextList[0] || '');
+                      setBairroBase(nextDefault);
+                      setBairrosAtendidos(nextDefault ? [nextDefault] : []);
+                    }}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-teal-500 outline-hidden font-medium"
+                  >
+                    {activeCities.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.nome} ({c.estado}){c.cidadePrincipal ? ' — Principal' : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Seu Bairro Base em {selectedCity.nome} <span className="text-rose-500">*</span>
+                    Bairro base <span className="text-rose-500">*</span>
                   </label>
                   <NeighborhoodCombobox
                     id="pro-bairro-base"
                     value={bairroBase}
                     onChange={(selected) => {
                       setBairroBase(selected);
-                      if (!bairrosAtendidos.includes(selected)) {
+                      if (selected.trim() && !bairrosAtendidos.includes(selected)) {
                         setBairrosAtendidos(prev => [...prev, selected]);
                       }
                     }}
                     neighborhoods={cityNeighborhoods}
-                    placeholder="Digite o bairro ou clique para ver todos..."
+                    placeholder={
+                      cityNeighborhoods.length > 0
+                        ? 'Digite o bairro ou clique para ver a lista...'
+                        : `Digite seu bairro em ${formCity.nome} (ex: Centro)`
+                    }
                     required
                   />
                   <p className="text-[10px] text-slate-400 mt-1">
-                    Digite para filtrar rápido ou clique na seta para rolar os bairros de Sorocaba e região.
+                    {cityNeighborhoods.length > 0
+                      ? `Bairros de ${formCity.nome} — digite para filtrar ou clique na seta.`
+                      : `Digite livremente o seu bairro em ${formCity.nome}.`}
                   </p>
                 </div>
+              </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Disponibilidade de Deslocamento
+              <div className="space-y-2">
+                <label className="block text-xs font-semibold text-slate-700">
+                  Disponibilidade de Deslocamento
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <label className="flex items-center gap-2 cursor-pointer p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 transition">
+                    <input
+                      id="pro-atende-toda-cidade"
+                      type="checkbox"
+                      checked={atendeTodaCidade}
+                      onChange={(e) => setAtendeTodaCidade(e.target.checked)}
+                      className="w-4 h-4 rounded-md text-teal-600 focus:ring-teal-500"
+                    />
+                    <span className="text-xs font-medium text-slate-700">
+                      Atendo em <strong>toda a minha cidade</strong>
+                    </span>
                   </label>
-                  <div className="mt-1">
-                    <label className="flex items-center gap-2 cursor-pointer p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 transition">
-                      <input
-                        type="checkbox"
-                        checked={atendeTodaCidade}
-                        onChange={(e) => setAtendeTodaCidade(e.target.checked)}
-                        className="w-4 h-4 rounded-md text-teal-600 focus:ring-teal-500"
-                      />
-                      <span className="text-xs font-medium text-slate-700">
-                        Atendo em <strong>toda a cidade</strong> e bairros vizinhos
-                      </span>
-                    </label>
-                  </div>
+
+                  <label className="flex items-center gap-2 cursor-pointer p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 transition">
+                    <input
+                      id="pro-atende-cidades-vizinhas"
+                      type="checkbox"
+                      checked={atendeCidadesVizinhas}
+                      onChange={(e) => setAtendeCidadesVizinhas(e.target.checked)}
+                      className="w-4 h-4 rounded-md text-teal-600 focus:ring-teal-500"
+                    />
+                    <span className="text-xs font-medium text-slate-700">
+                      Atendo também nas <strong>cidades vizinhas</strong>
+                    </span>
+                  </label>
                 </div>
               </div>
 

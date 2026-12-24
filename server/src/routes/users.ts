@@ -66,6 +66,7 @@ router.patch(
         role: updated.role,
         cityId: updated.cityId,
         neighborhoodId: updated.neighborhoodId,
+        bairroTexto: updated.bairroTexto ?? null,
         avatarUrl: updated.avatarUrl,
       },
     });

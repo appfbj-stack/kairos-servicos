@@ -173,6 +173,7 @@ export const users = pgTable(
     role: userRoleEnum('role').notNull().default('cliente'),
     cityId: uuid('city_id').references(() => cities.id, { onDelete: 'set null' }),
     neighborhoodId: uuid('neighborhood_id').references(() => neighborhoods.id, { onDelete: 'set null' }),
+    bairroTexto: varchar('bairro_texto', { length: 120 }),
     avatarUrl: text('avatar_url'),
     ativo: boolean('ativo').notNull().default(true),
     criadoEm: timestamp('criado_em', { withTimezone: true }).notNull().defaultNow(),
@@ -210,6 +211,9 @@ export const listings = pgTable(
     // Localização
     cityId: uuid('city_id').notNull().references(() => cities.id, { onDelete: 'restrict' }),
     neighborhoodId: uuid('neighborhood_id').references(() => neighborhoods.id, { onDelete: 'set null' }),
+    bairroTexto: varchar('bairro_texto', { length: 120 }),
+    atendeTodaCidade: boolean('atende_toda_cidade').notNull().default(true),
+    atendeCidadesVizinhas: boolean('atende_cidades_vizinhas').notNull().default(false),
     endereco: text('endereco'),
     latitude: numeric('latitude', { precision: 10, scale: 7 }),
     longitude: numeric('longitude', { precision: 10, scale: 7 }),

@@ -93,7 +93,7 @@ export const BusinessProfileModal: React.FC<BusinessProfileModalProps> = ({
                 <span className="text-slate-300 font-normal">({business.totalAvaliacoes} avaliações)</span>
               </div>
               <span>•</span>
-              <span className="text-slate-300">{business.bairro}, Sorocaba</span>
+              <span className="text-slate-300">{business.bairro}, {business.cidadeNome || 'Sorocaba e região'}</span>
             </div>
           </div>
         </div>

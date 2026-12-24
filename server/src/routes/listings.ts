@@ -13,9 +13,9 @@
 
 import { Router, type Request, type Response } from 'express';
 import multer from 'multer';
-import { eq, and, sql, or, ilike, desc, asc, type SQL } from 'drizzle-orm';
+import { eq, and, sql, or, ilike, desc, asc, getTableColumns, type SQL } from 'drizzle-orm';
 import { db } from '../db/client.ts';
-import { listings, type Listing } from '../db/schema.ts';
+import { listings, cities, neighborhoods, type Listing } from '../db/schema.ts';
 import { asyncHandler, HttpError } from '../middleware/error.ts';
 import { requireAuth } from '../middleware/auth.ts';
 import {
@@ -65,7 +65,17 @@ router.get(
     }
 
     if (f.tipo) filters.push(eq(listings.tipo, f.tipo));
-    if (f.cityId) filters.push(eq(listings.cityId, f.cityId));
+    if (f.cityId) {
+      filters.push(
+        or(
+          eq(listings.cityId, f.cityId),
+          and(
+            eq(listings.tipo, 'profissional'),
+            eq(listings.atendeCidadesVizinhas, true),
+          ),
+        )!,
+      );
+    }
     if (f.neighborhoodId) filters.push(eq(listings.neighborhoodId, f.neighborhoodId));
     if (f.categoryId) filters.push(eq(listings.categoryId, f.categoryId));
 
@@ -77,12 +87,33 @@ router.get(
       )!);
     }
 
-    // Ordenação: patrocinadas primeiro, depois mais recentes
-    const rows = await db
-      .select()
+    // Ordenação: cidade local primeiro (quando filtrada), patrocinadas primeiro, nota média, mais recentes
+    const baseQuery = db
+      .select({
+        ...getTableColumns(listings),
+        cityNome: cities.nome,
+        neighborhoodNome: neighborhoods.nome,
+      })
       .from(listings)
-      .where(and(...filters))
-      .orderBy(desc(listings.anuncioAtivo), desc(listings.notaMedia), desc(listings.totalAvaliacoes), desc(listings.criadoEm))
+      .leftJoin(cities, eq(listings.cityId, cities.id))
+      .leftJoin(neighborhoods, eq(listings.neighborhoodId, neighborhoods.id))
+      .where(and(...filters));
+
+    const rows = await (f.cityId
+      ? baseQuery.orderBy(
+          sql`CASE WHEN ${listings.cityId} = ${f.cityId} THEN 0 ELSE 1 END`,
+          desc(listings.anuncioAtivo),
+          desc(listings.notaMedia),
+          desc(listings.totalAvaliacoes),
+          desc(listings.criadoEm),
+        )
+      : baseQuery.orderBy(
+          desc(listings.anuncioAtivo),
+          desc(listings.notaMedia),
+          desc(listings.totalAvaliacoes),
+          desc(listings.criadoEm),
+        )
+    )
       .limit(f.limit)
       .offset(f.offset);
 

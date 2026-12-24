@@ -92,7 +92,7 @@ export const ClientOrdersView: React.FC<ClientOrdersViewProps> = ({
           </div>
           <h3 className="text-lg font-bold text-slate-900 mb-1">Você ainda não fez nenhum pedido</h3>
           <p className="text-sm text-slate-500 mb-6">
-            Publique o que precisa e receba orçamentos de profissionais avaliados de Sorocaba.
+            Publique o que precisa e receba orçamentos de profissionais avaliados de Sorocaba e região.
           </p>
           <button
             onClick={onOpenNewRequest}
@@ -228,7 +228,7 @@ export const ClientOrdersView: React.FC<ClientOrdersViewProps> = ({
                         Nenhum orçamento recebido ainda
                       </p>
                       <p className="text-xs text-amber-700 max-w-sm mx-auto">
-                        Seu pedido já está visível para os profissionais de Sorocaba na categoria correspondente.
+                        Seu pedido já está visível para os profissionais de Sorocaba e região na categoria correspondente.
                       </p>
                     </div>
                   ) : (

@@ -26,6 +26,7 @@ interface BusinessRegisterModalProps {
   isOpen: boolean;
   onClose: () => void;
   categories: ServiceCategory[];
+  cities: City[];
   selectedCity: City;
   onSuccess: (newBusiness: Business) => void;
 }
@@ -55,9 +56,11 @@ export const BusinessRegisterModal: React.FC<BusinessRegisterModalProps> = ({
   isOpen,
   onClose,
   categories,
+  cities,
   selectedCity,
   onSuccess,
 }) => {
+  const activeCities = cities.filter((c) => c.ativo);
   const [step, setStep] = useState<'form' | 'checkout' | 'done'>('form');
   const [storePlan, setStorePlan] = useState<PlanCatalogItem>(DEFAULT_STORE_PLAN);
   const precoLoja = `R$ ${storePlan.priceMonthly.toFixed(2).replace('.', ',')}`;
@@ -67,7 +70,10 @@ export const BusinessRegisterModal: React.FC<BusinessRegisterModalProps> = ({
   const [nome, setNome] = useState('');
   const [email, setEmail] = useState('');
   const [categoriaId, setCategoriaId] = useState(categories[0]?.id || '');
-  const [bairro, setBairro] = useState(selectedCity.bairros[0] || 'Centro');
+  const [cidadeId, setCidadeId] = useState(selectedCity.id);
+  const formCity = activeCities.find((c) => c.id === cidadeId) || selectedCity;
+  const cityNeighborhoods = getCityNeighborhoods(formCity);
+  const [bairro, setBairro] = useState(cityNeighborhoods[0] || '');
   const [endereco, setEndereco] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
   const [telefone, setTelefone] = useState('');
@@ -86,7 +92,8 @@ export const BusinessRegisterModal: React.FC<BusinessRegisterModalProps> = ({
     setNome('');
     setEmail('');
     setCategoriaId(categories[0]?.id || '');
-    setBairro(selectedCity.bairros[0] || 'Centro');
+    setCidadeId(selectedCity.id);
+    setBairro(getCityNeighborhoods(selectedCity)[0] || '');
     setEndereco('');
     setWhatsapp('');
     setTelefone('');
@@ -152,10 +159,11 @@ export const BusinessRegisterModal: React.FC<BusinessRegisterModalProps> = ({
     try {
       const cleanWhats = whatsapp.replace(/\D/g, '');
       const cleanTel = (telefone.trim() || whatsapp.trim()).replace(/\D/g, '');
-      const finalEndereco = `${endereco.trim()} - ${bairro}, ${selectedCity.nome}/${selectedCity.estado}`;
+      const cleanBairro = bairro.trim() || 'Centro';
+      const finalEndereco = `${endereco.trim()} - ${cleanBairro}, ${formCity.nome}/${formCity.estado}`;
       const finalDescricao =
         descricao.trim() ||
-        `${nome.trim()} em ${bairro}, ${selectedCity.nome}. Clique para ligar, chamar no WhatsApp ou ver a rota no mapa.`;
+        `${nome.trim()} em ${cleanBairro}, ${formCity.nome}. Clique para ligar, chamar no WhatsApp ou ver a rota no mapa.`;
 
       let uploadedLogoUrl = logoPreview;
       const backendCreated = await syncBusinessRegistrationToBackend({
@@ -164,10 +172,11 @@ export const BusinessRegisterModal: React.FC<BusinessRegisterModalProps> = ({
         whatsapp: cleanWhats,
         telefone: cleanTel,
         categoriaId,
-        cidadeId: selectedCity.id,
+        cidadeId: formCity.id,
+        bairroTexto: cleanBairro,
         endereco: finalEndereco,
         descricao: finalDescricao,
-        servicos: [bairro, 'Atendimento Presencial', 'WhatsApp Direto'],
+        servicos: [cleanBairro, 'Atendimento Presencial', 'WhatsApp Direto'],
       });
 
       if (backendCreated?.listingId && logoFile) {
@@ -183,14 +192,14 @@ export const BusinessRegisterModal: React.FC<BusinessRegisterModalProps> = ({
       const localBiz = StorageService.registerBusiness({
         nome: nome.trim(),
         categoriaId,
-        cidadeId: selectedCity.id,
-        bairro,
+        cidadeId: formCity.id,
+        bairro: cleanBairro,
         endereco: finalEndereco,
         telefone: telefone.trim() || whatsapp.trim(),
         whatsapp: cleanWhats,
         descricao: finalDescricao,
         horarioAtendimento,
-        servicosOuProdutos: [bairro, 'Atendimento Presencial', 'WhatsApp Direto'],
+        servicosOuProdutos: [cleanBairro, 'Atendimento Presencial', 'WhatsApp Direto'],
         fotos: uploadedLogoUrl ? [uploadedLogoUrl] : ['/plans/plan-loja.jpg'],
         patrocinada: true,
         anuncioAtivo: false,
@@ -322,17 +331,27 @@ export const BusinessRegisterModal: React.FC<BusinessRegisterModalProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    E-mail do responsável (Cakto) *
+                  <label htmlFor="business-cidade" className="block text-xs font-bold text-slate-700 mb-1">
+                    Cidade *
                   </label>
-                  <input
-                    type="email"
+                  <select
+                    id="business-cidade"
                     required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="contato@sualoja.com.br"
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                  />
+                    value={cidadeId}
+                    onChange={(e) => {
+                      const nextId = e.target.value;
+                      setCidadeId(nextId);
+                      const nextCity = activeCities.find((c) => c.id === nextId);
+                      setBairro(getCityNeighborhoods(nextCity)[0] || '');
+                    }}
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white"
+                  >
+                    {activeCities.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.nome} ({c.estado}){c.cidadePrincipal ? ' — Principal' : ''}
+                      </option>
+                    ))}
+                  </select>
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Bairro *</label>
@@ -340,11 +359,29 @@ export const BusinessRegisterModal: React.FC<BusinessRegisterModalProps> = ({
                     id="business-bairro"
                     value={bairro}
                     onChange={setBairro}
-                    neighborhoods={getCityNeighborhoods(selectedCity)}
-                    placeholder="Digite o bairro da loja ou clique na seta..."
+                    neighborhoods={cityNeighborhoods}
+                    placeholder={
+                      cityNeighborhoods.length > 0
+                        ? 'Digite o bairro da loja ou clique na seta...'
+                        : `Digite o bairro em ${formCity.nome} (ex: Centro)`
+                    }
                     required
                   />
                 </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  E-mail do responsável (Cakto) *
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="contato@sualoja.com.br"
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                />
               </div>
 
               <div>

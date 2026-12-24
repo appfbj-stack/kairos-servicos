@@ -4,7 +4,7 @@ import { City } from '../types.ts';
 import { useLojaPrice } from '../hooks/useLojaPrice.ts';
 
 interface FooterProps {
-  selectedCity: City;
+  selectedCity: City | null;
   onSelectCategory: (slug: string) => void;
   onOpenNewRequest: () => void;
   onOpenRegisterPro?: () => void;
@@ -36,11 +36,11 @@ export const Footer: React.FC<FooterProps> = ({
             </span>
           </div>
           <p className="text-slate-400 leading-relaxed">
-            Kairos Serviços — Marketplace & Comércio Local conectando moradores de Sorocaba/SP e região aos melhores profissionais e lojas de bairro.
+            Kairos Serviços — Marketplace & Comércio Local conectando moradores de Sorocaba e região (Votorantim, Itu, Salto, Tatuí, Itapetininga, São Roque e demais cidades) aos melhores profissionais e lojas locais.
           </p>
           <div className="flex items-center gap-1 text-teal-400 font-semibold">
             <MapPin className="w-3.5 h-3.5" />
-            <span>Região Metropolitana de Sorocaba</span>
+            <span>Sorocaba e Região Metropolitana (16 cidades)</span>
           </div>
           <a
             href="https://wa.me/5515991522240?text=Ol%C3%A1!%20Preciso%20de%20atendimento%20no%20Kair%C3%B3s%20Servi%C3%A7os."
@@ -56,12 +56,12 @@ export const Footer: React.FC<FooterProps> = ({
         {/* Categories SEO */}
         <div>
           <h4 className="text-white font-bold text-xs uppercase tracking-wider mb-3">
-            Serviços Populares em Sorocaba
+            Serviços Populares na Região
           </h4>
           <ul className="space-y-1.5 text-slate-400">
             <li>
               <button onClick={() => onSelectCategory('cat-eletrica')} className="hover:text-white transition">
-                Eletricistas em Sorocaba
+                Eletricistas em Sorocaba e região
               </button>
             </li>
             <li>
@@ -87,15 +87,15 @@ export const Footer: React.FC<FooterProps> = ({
           </ul>
         </div>
 
-        {/* Neighborhoods */}
+        {/* Cities */}
         <div>
           <h4 className="text-white font-bold text-xs uppercase tracking-wider mb-3">
-            Principais Bairros Atendidos
+            Cidades Atendidas na Região
           </h4>
           <div className="flex flex-wrap gap-1.5 text-[11px]">
-            {['Campolim', 'Centro', 'Além Ponte', 'Trujillo', 'Vila Hortência', 'Wanel Ville', 'Jardim América', 'Santa Rosália', 'Éden', 'Aparecidinha'].map((bairro, idx) => (
+            {['Sorocaba', 'Votorantim', 'Itu', 'Salto', 'Tatuí', 'Itapetininga', 'São Roque', 'Boituva', 'Porto Feliz', 'Mairinque', 'Alumínio', 'Piedade', 'Iperó', 'Araçoiaba da Serra', 'Capela do Alto', 'Salto de Pirapora'].map((cidade, idx) => (
               <span key={idx} className="bg-slate-800 text-slate-300 px-2 py-0.5 rounded-md">
-                {bairro}
+                {cidade}
               </span>
             ))}
           </div>

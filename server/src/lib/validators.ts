@@ -16,6 +16,7 @@ export const registerSchema = z.object({
   role: publicRegisterRoleSchema.default('cliente'),
   cityId: z.string().uuid().optional(),
   neighborhoodId: z.string().uuid().optional(),
+  bairroTexto: z.string().max(120).optional(),
 });
 
 export const loginSchema = z.object({
@@ -28,6 +29,7 @@ export const updateUserSchema = z.object({
   telefone: z.string().min(8).max(20).optional(),
   cityId: z.string().uuid().optional(),
   neighborhoodId: z.string().uuid().optional(),
+  bairroTexto: z.string().max(120).optional(),
   avatarUrl: z.string().url().optional(),
 });
 
@@ -70,6 +72,9 @@ export const createListingSchema = z.object({
   emailPublico: z.string().email().optional(),
   cityId: z.string().uuid(),
   neighborhoodId: z.string().uuid().optional(),
+  bairroTexto: z.string().max(120).optional(),
+  atendeTodaCidade: z.boolean().optional(),
+  atendeCidadesVizinhas: z.boolean().optional(),
   endereco: z.string().max(300).optional(),
   latitude: z.number().min(-90).max(90).optional(),
   longitude: z.number().min(-180).max(180).optional(),

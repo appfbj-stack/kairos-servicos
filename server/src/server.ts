@@ -14,6 +14,7 @@ import pinoHttp from 'pino-http';
 import rateLimit from 'express-rate-limit';
 import { logger } from './lib/logger.ts';
 import { pool } from './db/client.ts';
+import { ensureRegionalSchemaAndCities } from './db/regionalBootstrap.ts';
 import { s3, BUCKET, ensureBucketReady } from './services/storage.ts';
 import { attachUser } from './middleware/auth.ts';
 import { errorHandler } from './middleware/error.ts';
@@ -162,6 +163,9 @@ app.listen(PORT, () => {
   logger.info(`🚀 Kairós Serviços API rodando em http://localhost:${PORT} (${NODE_ENV})`);
   void ensureBucketReady().catch((err) =>
     logger.warn({ err }, 'ensureBucketReady falhou no boot (storage ainda iniciando?)'),
+  );
+  void ensureRegionalSchemaAndCities().catch((err) =>
+    logger.warn({ err }, 'ensureRegionalSchemaAndCities falhou no boot'),
   );
 });
 

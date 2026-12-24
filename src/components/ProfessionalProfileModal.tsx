@@ -239,7 +239,10 @@ export const ProfessionalProfileModal: React.FC<ProfessionalProfileModalProps> =
           <div>
             <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider mb-2 flex items-center gap-1.5">
               <MapPin className="w-4 h-4 text-teal-600" />
-              <span>Bairros Atendidos em Sorocaba</span>
+              <span>
+                Área de Atendimento ({professional.cidadeNome || 'Sorocaba e região'})
+                {professional.atendeCidadesVizinhas ? ' + cidades vizinhas' : ''}
+              </span>
             </h3>
             <div className="flex flex-wrap gap-1.5">
               {professional.bairrosAtendidos.map((bairro, idx) => (

@@ -21,7 +21,7 @@ import {
 } from '../services/backendSync.ts';
 import { LgpdConsentCheckbox } from './LgpdConsentCheckbox.tsx';
 import { NeighborhoodCombobox } from './NeighborhoodCombobox.tsx';
-import { getCityNeighborhoods } from '../data/sorocabaNeighborhoods.ts';
+import { getCityNeighborhoods, REGIONAL_CITIES_HIGHLIGHT, REGIONAL_CITY_NAMES } from '../data/sorocabaNeighborhoods.ts';
 import { trackPixel } from '../utils/pixel.ts';
 
 import heroProImg from '../assets/images/lp_hero_pro_1797670427077.jpg';
@@ -61,7 +61,7 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
   const [heroImgFailed, setHeroImgFailed] = useState(false);
   const [tradesImgFailed, setTradesImgFailed] = useState(false);
 
-  const cityNeighborhoods = getCityNeighborhoods(selectedCity);
+  const activeCities = cities.filter(c => c.ativo);
 
   // Professional form state
   const [proNome, setProNome] = useState('');
@@ -69,8 +69,12 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
   const [proEmail, setProEmail] = useState('');
   const [proCategoriaId, setProCategoriaId] = useState(categories[0]?.id || 'cat-eletrica');
   const [proTitulo, setProTitulo] = useState('');
-  const [proBairroBase, setProBairroBase] = useState(cityNeighborhoods[0] || 'Campolim');
+  const [proCidadeId, setProCidadeId] = useState(selectedCity.id);
+  const proCity = activeCities.find(c => c.id === proCidadeId) || selectedCity;
+  const proCityNeighborhoods = getCityNeighborhoods(proCity);
+  const [proBairroBase, setProBairroBase] = useState(proCityNeighborhoods[0] || '');
   const [proAtendeTodaCidade, setProAtendeTodaCidade] = useState(true);
+  const [proAtendeCidadesVizinhas, setProAtendeCidadesVizinhas] = useState(false);
   const [proServicos, setProServicos] = useState<string[]>(() => {
     const firstCat = categories[0];
     const firstSug = firstCat?.servicosPadrao?.[0] || firstCat?.servicosExemplos?.[0];
@@ -88,7 +92,10 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
   const [cliNome, setCliNome] = useState('');
   const [cliWhatsapp, setCliWhatsapp] = useState('');
   const [cliEmail, setCliEmail] = useState('');
-  const [cliBairro, setCliBairro] = useState(cityNeighborhoods[0] || 'Campolim');
+  const [cliCidadeId, setCliCidadeId] = useState(selectedCity.id);
+  const cliCity = activeCities.find(c => c.id === cliCidadeId) || selectedCity;
+  const cliCityNeighborhoods = getCityNeighborhoods(cliCity);
+  const [cliBairro, setCliBairro] = useState(cliCityNeighborhoods[0] || '');
   const [cliCustomBairro, setCliCustomBairro] = useState('');
   const [cliIsCustomBairro, setCliIsCustomBairro] = useState(false);
   const [cliCategoriaInteresse, setCliCategoriaInteresse] = useState('');
@@ -105,7 +112,9 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
   }, [audience]);
 
   useEffect(() => {
-    const firstNeighborhood = cityNeighborhoods[0] || 'Campolim';
+    setProCidadeId(selectedCity.id);
+    setCliCidadeId(selectedCity.id);
+    const firstNeighborhood = getCityNeighborhoods(selectedCity)[0] || '';
     setProBairroBase(firstNeighborhood);
     setCliBairro(firstNeighborhood);
   }, [selectedCity.id]);
@@ -142,8 +151,8 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
     const link = buildShareUrl(target);
     const text =
       target === 'profissional'
-        ? `Olá! Estamos abrindo o cadastro de profissionais fundadores no Kairos Serviços em ${selectedCity.nome}. O cadastro é gratuito, sem comissão e o cliente chama direto no WhatsApp. Cadastre-se aqui: ${link}`
-        : `Olá! Já está no ar o Kairos Serviços em ${selectedCity.nome} para encontrar profissionais verificados no seu bairro com contato direto no WhatsApp. Cadastre-se grátis: ${link}`;
+        ? `Olá! Estamos abrindo o cadastro de profissionais fundadores no Kairos Serviços em Sorocaba e região (${REGIONAL_CITIES_HIGHLIGHT}). O cadastro é gratuito, sem comissão e o cliente chama direto no WhatsApp. Cadastre-se aqui: ${link}`
+        : `Olá! Já está no ar o Kairos Serviços em Sorocaba e região (${REGIONAL_CITIES_HIGHLIGHT}) para encontrar profissionais verificados na sua cidade com contato direto no WhatsApp. Cadastre-se grátis: ${link}`;
     return `https://wa.me/?text=${encodeURIComponent(text)}`;
   };
 
@@ -203,16 +212,20 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
 
     setProSubmitting(true);
     try {
+      const cleanBairroBase = proBairroBase.trim() || 'Centro';
       const descricaoFinal =
         proDescricao.trim() ||
-        `Profissional autônomo em ${selectedCity.nome} (${proBairroBase}) disponível para orçamentos e atendimento direto via WhatsApp.`;
+        `Profissional autônomo em ${proCity.nome} (${cleanBairroBase})${proAtendeCidadesVizinhas ? ' e cidades vizinhas' : ''} disponível para orçamentos e atendimento direto via WhatsApp.`;
       await syncProfessionalRegistrationToBackend({
         nome: proNome.trim(),
         email: proEmail.trim() || undefined,
         whatsapp: proWhatsapp,
         telefone: proWhatsapp,
         categoriaId: proCategoriaId,
-        cidadeId: selectedCity.id,
+        cidadeId: proCity.id,
+        bairroTexto: cleanBairroBase,
+        atendeTodaCidade: proAtendeTodaCidade,
+        atendeCidadesVizinhas: proAtendeCidadesVizinhas,
         descricao: descricaoFinal,
         servicos: proServicos,
       }).catch((err) => console.warn('[LandingCaptureView] sync pro backend falhou:', err));
@@ -223,11 +236,17 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
         categoriaId: proCategoriaId,
         servicos: proServicos,
         descricao: descricaoFinal,
-        bairrosAtendidos: proAtendeTodaCidade ? cityNeighborhoods : [proBairroBase],
-        bairroBase: proBairroBase,
+        bairrosAtendidos:
+          proAtendeTodaCidade && proCityNeighborhoods.length > 0
+            ? proCityNeighborhoods
+            : [cleanBairroBase],
+        bairroBase: cleanBairroBase,
+        atendeTodaCidade: proAtendeTodaCidade,
+        atendeCidadesVizinhas: proAtendeCidadesVizinhas,
+        cidadeNome: proCity.nome,
         whatsapp: proWhatsapp,
         telefone: proWhatsapp,
-        cidadeId: selectedCity.id,
+        cidadeId: proCity.id,
         fotoUrl: DEFAULT_PRO_AVATAR,
         status: 'ATIVO',
         email: proEmail.trim() || undefined
@@ -254,7 +273,7 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
       setCliError('Informe um número de WhatsApp válido com DDD (ex: 15 99999-8888).');
       return;
     }
-    const finalBairro = cliIsCustomBairro ? cliCustomBairro.trim() || 'Centro' : cliBairro;
+    const finalBairro = (cliIsCustomBairro ? cliCustomBairro.trim() : cliBairro.trim()) || 'Centro';
 
     setCliSubmitting(true);
     try {
@@ -262,7 +281,8 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
         nome: cliNome.trim(),
         email: cliEmail.trim() || undefined,
         whatsapp: cleanWhats,
-        cidadeId: selectedCity.id,
+        cidadeId: cliCity.id,
+        bairroTexto: finalBairro,
       }).catch((err) => console.warn('[LandingCaptureView] sync cli backend falhou:', err));
 
       const created = StorageService.registerClient({
@@ -270,7 +290,7 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
         email: cliEmail.trim() || undefined,
         telefone: cleanWhats,
         bairro: finalBairro,
-        cidadeId: selectedCity.id,
+        cidadeId: cliCity.id,
         avatarUrl: DEFAULT_CLIENT_AVATAR
       });
       trackPixel('CompleteRegistration', { content_name: 'cliente_lp' });
@@ -286,8 +306,6 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
     const el = document.getElementById(id);
     el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
-
-  const activeCities = cities.filter(c => c.ativo);
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
@@ -434,7 +452,7 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
                         : 'Cadastro gratuito para moradores'}
                     </span>
                     <span aria-hidden="true">·</span>
-                    <span>{selectedCity.nome} e Região</span>
+                    <span>Sorocaba e Região</span>
                     <span aria-hidden="true">·</span>
                     <span>
                       {audience === 'profissional' ? 'Zero comissão sobre serviços' : 'Contato direto no WhatsApp'}
@@ -444,16 +462,28 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
                   {/* Balanced Display Headline */}
                   <h1 className="text-[clamp(2.25rem,4vw,3.5rem)] font-extrabold tracking-tight leading-[1.08] text-slate-900 text-balance">
                     {audience === 'profissional'
-                      ? `Receba pedidos de serviço direto no seu WhatsApp em ${selectedCity.nome}.`
-                      : `Encontre profissionais verificados no seu bairro sem pagar taxas.`}
+                      ? 'Receba pedidos de serviço direto no seu WhatsApp em Sorocaba e região.'
+                      : 'Encontre profissionais verificados em Sorocaba e região sem pagar taxas.'}
                   </h1>
 
                   {/* Concrete Value Proposition */}
                   <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-xl">
                     {audience === 'profissional'
-                      ? 'Estamos montando primeiro a rede de profissionais fundadores por bairro antes de abrir a divulgação para os moradores. Cadastre seu perfil hoje, apareça no topo das buscas e negocie 100% direto com o cliente.'
-                      : 'Cadastre sua conta gratuita para salvar seu bairro, solicitar orçamentos em um clique e falar direto pelo WhatsApp com eletricistas, pedreiros, ajudantes, diaristas e especialistas da sua região.'}
+                      ? `Estamos montando a rede de profissionais fundadores em Sorocaba, ${REGIONAL_CITIES_HIGHLIGHT}. Cadastre seu perfil hoje, apareça para clientes da sua cidade e negocie 100% direto no WhatsApp.`
+                      : `Cadastre sua conta gratuita para encontrar eletricistas, pedreiros, ajudantes, diaristas e especialistas em Sorocaba, ${REGIONAL_CITIES_HIGHLIGHT}, com contato direto pelo WhatsApp.`}
                   </p>
+
+                  {/* Regional Cities Strip */}
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {REGIONAL_CITY_NAMES.map((cityLabel) => (
+                      <span
+                        key={cityLabel}
+                        className="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-[11px] font-medium text-slate-600"
+                      >
+                        {cityLabel}
+                      </span>
+                    ))}
+                  </div>
                 </div>
 
                 {/* Single Primary CTA + Quiet Secondary Share Utility */}
@@ -535,8 +565,8 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
                   <div className="absolute bottom-0 inset-x-0 p-6 text-white">
                     <p className="text-xs text-amber-300 font-semibold">
                       {audience === 'profissional'
-                        ? `Fase 1 · Profissionais Fundadores em ${selectedCity.nome}`
-                        : `Fase 2 · Moradores e Empresas em ${selectedCity.nome}`}
+                        ? 'Fase 1 · Profissionais Fundadores em Sorocaba e Região'
+                        : 'Fase 2 · Moradores e Empresas em Sorocaba e Região'}
                     </p>
                     <p className="text-sm sm:text-base font-semibold text-white mt-1 max-w-md leading-snug">
                       {audience === 'profissional'
@@ -590,7 +620,7 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
         <section id="etapas-lancamento" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 lg:py-20 space-y-10">
           <div className="max-w-2xl space-y-3">
             <p className="text-xs font-semibold text-teal-700">
-              Estratégia de lançamento em 2 fases · {selectedCity.nome}
+              Estratégia de lançamento em 2 fases · Sorocaba e região (16 cidades)
             </p>
             <h2 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-slate-900 text-balance">
               Primeiro os melhores profissionais, depois os clientes do bairro.
@@ -609,7 +639,7 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
                   01. Vantagem de entrar agora na Fase 1 (Profissionais)
                 </h3>
                 <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-2xl">
-                  Quem se cadastra agora na abertura da plataforma em {selectedCity.nome} entra 100% de graça com perfil ativo e ganha 5 créditos de teste (5 contatos de clientes) para conversar, testar a plataforma e fechar os primeiros serviços antes de começar a pagar por créditos.
+                  Quem se cadastra agora na abertura da plataforma em <strong>Sorocaba e região</strong> ({REGIONAL_CITIES_HIGHLIGHT}) entra 100% de graça com perfil ativo e ganha 5 créditos de teste (5 contatos de clientes) para conversar, testar a plataforma e fechar os primeiros serviços antes de começar a pagar por créditos.
                 </p>
               </div>
 
@@ -690,13 +720,13 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
                   04. Fase 2: Captação de Clientes e Moradores
                 </h3>
                 <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-2xl">
-                  Com a rede de prestadores estruturada em {selectedCity.nome}, moradores se cadastram gratuitamente para publicar pedidos de serviço, filtrar especialistas por distância real e contratar com segurança.
+                  Com a rede de prestadores estruturada em <strong>Sorocaba e região</strong> ({REGIONAL_CITIES_HIGHLIGHT}), moradores se cadastram gratuitamente para publicar pedidos de serviço, filtrar por cidade e bairro e contratar com segurança.
                 </p>
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-4 pt-6 border-t border-slate-100">
                 <div className="text-xs sm:text-sm text-slate-600">
-                  Precisa contratar um serviço em {selectedCity.nome}? O cadastro de cliente já está liberado.
+                  Precisa contratar um serviço em Sorocaba ou na sua cidade da região? O cadastro de cliente já está liberado.
                 </div>
                 <button
                   type="button"
@@ -882,7 +912,7 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
                           </h3>
                           <p className="text-sm text-slate-600 leading-relaxed">
                             Seu perfil de <strong>{registeredPro.professional.tituloProfissional}</strong> já está ativo em{' '}
-                            <strong>{selectedCity.nome} ({registeredPro.professional.bairroBase})</strong> com{' '}
+                            <strong>{proCity.nome} ({registeredPro.professional.bairroBase})</strong>{proAtendeCidadesVizinhas ? ' e cidades vizinhas' : ''} com{' '}
                             <strong>{registeredPro.professional.oportunidadesDisponiveis ?? 5} créditos de teste liberados</strong>.
                           </p>
                         </div>
@@ -993,30 +1023,74 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
                           </div>
                         </div>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          <div>
+                            <label htmlFor="lp-pro-cidade" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                              Cidade *
+                            </label>
+                            <select
+                              id="lp-pro-cidade"
+                              required
+                              value={proCidadeId}
+                              onChange={(e) => {
+                                const nextId = e.target.value;
+                                setProCidadeId(nextId);
+                                const nextCity = activeCities.find(c => c.id === nextId);
+                                setProBairroBase(getCityNeighborhoods(nextCity)[0] || '');
+                              }}
+                              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-600"
+                            >
+                              {activeCities.map(c => (
+                                <option key={c.id} value={c.id}>
+                                  {c.nome} ({c.estado}){c.cidadePrincipal ? ' — Principal' : ''}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+
                           <div>
                             <label htmlFor="lp-pro-bairro" className="block text-xs font-semibold text-slate-700 mb-1.5">
-                              Bairro base em {selectedCity.nome} *
+                              Bairro base *
                             </label>
                             <NeighborhoodCombobox
                               id="lp-pro-bairro"
                               value={proBairroBase}
                               onChange={setProBairroBase}
-                              neighborhoods={cityNeighborhoods}
-                              placeholder="Digite o bairro ou clique na seta..."
+                              neighborhoods={proCityNeighborhoods}
+                              placeholder={
+                                proCityNeighborhoods.length > 0
+                                  ? 'Digite o bairro ou clique na seta...'
+                                  : `Digite seu bairro em ${proCity.nome} (ex: Centro)`
+                              }
                               required
                             />
                           </div>
+                        </div>
 
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           <label className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white cursor-pointer">
                             <input
+                              id="lp-pro-toda-cidade"
                               type="checkbox"
                               checked={proAtendeTodaCidade}
                               onChange={(e) => setProAtendeTodaCidade(e.target.checked)}
                               className="w-4 h-4 rounded text-teal-700 focus:ring-teal-600"
                             />
                             <span className="text-xs font-medium text-slate-700">
-                              Atendo em toda a cidade de {selectedCity.nome}
+                              Atendo em toda a minha cidade
+                            </span>
+                          </label>
+
+                          <label className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white cursor-pointer">
+                            <input
+                              id="lp-pro-cidades-vizinhas"
+                              type="checkbox"
+                              checked={proAtendeCidadesVizinhas}
+                              onChange={(e) => setProAtendeCidadesVizinhas(e.target.checked)}
+                              className="w-4 h-4 rounded text-teal-700 focus:ring-teal-600"
+                            />
+                            <span className="text-xs font-medium text-slate-700">
+                              Atendo também nas cidades vizinhas
                             </span>
                           </label>
                         </div>
@@ -1166,7 +1240,7 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
                           <p className="text-sm text-slate-600 leading-relaxed">
                             Sua conta gratuita está pronta em{' '}
                             <strong>
-                              {selectedCity.nome} ({registeredClient.bairro})
+                              {cliCity.nome} ({registeredClient.bairro})
                             </strong>
                             . Você já pode solicitar orçamentos ou falar direto com profissionais da sua região.
                           </p>
@@ -1239,8 +1313,34 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                           <div>
+                            <label htmlFor="lp-cli-cidade" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                              Cidade *
+                            </label>
+                            <select
+                              id="lp-cli-cidade"
+                              required
+                              value={cliCidadeId}
+                              onChange={(e) => {
+                                const nextId = e.target.value;
+                                setCliCidadeId(nextId);
+                                const nextCity = activeCities.find(c => c.id === nextId);
+                                setCliIsCustomBairro(false);
+                                setCliCustomBairro('');
+                                setCliBairro(getCityNeighborhoods(nextCity)[0] || '');
+                              }}
+                              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-600"
+                            >
+                              {activeCities.map(c => (
+                                <option key={c.id} value={c.id}>
+                                  {c.nome} ({c.estado}){c.cidadePrincipal ? ' — Principal' : ''}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+
+                          <div>
                             <label htmlFor="lp-cli-bairro" className="block text-xs font-semibold text-slate-700 mb-1.5">
-                              Seu bairro em {selectedCity.nome} *
+                              Seu bairro *
                             </label>
                             <NeighborhoodCombobox
                               id="lp-cli-bairro"
@@ -1250,25 +1350,29 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
                                 setCliCustomBairro('');
                                 setCliBairro(val);
                               }}
-                              neighborhoods={cityNeighborhoods}
-                              placeholder="Digite seu bairro ou clique na seta..."
+                              neighborhoods={cliCityNeighborhoods}
+                              placeholder={
+                                cliCityNeighborhoods.length > 0
+                                  ? 'Digite seu bairro ou clique na seta...'
+                                  : `Digite seu bairro em ${cliCity.nome} (ex: Centro)`
+                              }
                               required
                             />
                           </div>
+                        </div>
 
-                          <div>
-                            <label htmlFor="lp-cli-email" className="block text-xs font-semibold text-slate-700 mb-1.5">
-                              E-mail (opcional)
-                            </label>
-                            <input
-                              id="lp-cli-email"
-                              type="email"
-                              value={cliEmail}
-                              onChange={(e) => setCliEmail(e.target.value)}
-                              placeholder="seuemail@exemplo.com"
-                              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-600"
-                            />
-                          </div>
+                        <div>
+                          <label htmlFor="lp-cli-email" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                            E-mail (opcional)
+                          </label>
+                          <input
+                            id="lp-cli-email"
+                            type="email"
+                            value={cliEmail}
+                            onChange={(e) => setCliEmail(e.target.value)}
+                            placeholder="seuemail@exemplo.com"
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-600"
+                          />
                         </div>
 
                         <div>
@@ -1325,7 +1429,7 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
             <Hourglass className="w-4 h-4 text-amber-400" />
             <span>Kairos Serviços</span>
             <span className="text-slate-500 font-normal">
-              · {selectedCity.nome} / {selectedCity.estado}
+              · Sorocaba e Região (SP)
             </span>
           </div>
 

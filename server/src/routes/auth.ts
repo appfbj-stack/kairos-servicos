@@ -43,6 +43,7 @@ router.post(
       role: data.role,
       cityId: data.cityId,
       neighborhoodId: data.neighborhoodId,
+      bairroTexto: data.bairroTexto?.trim() || null,
     }).returning();
 
     if (!user) {
@@ -108,6 +109,7 @@ function publicUser(u: typeof users.$inferSelect) {
     role: u.role,
     cityId: u.cityId,
     neighborhoodId: u.neighborhoodId,
+    bairroTexto: u.bairroTexto ?? null,
     avatarUrl: u.avatarUrl,
     criadoEm: u.criadoEm,
   };

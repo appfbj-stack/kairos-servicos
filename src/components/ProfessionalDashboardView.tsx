@@ -198,7 +198,7 @@ export const ProfessionalDashboardView: React.FC<ProfessionalDashboardViewProps>
                 Profissional Autônomo
               </span>
             </div>
-            <p className="text-xs text-slate-500 mt-0.5">{professional.tituloProfissional} • {professional.cidadeId === 'cid-sorocaba' ? 'Sorocaba/SP' : 'Região'}</p>
+            <p className="text-xs text-slate-500 mt-0.5">{professional.tituloProfissional} • {professional.cidadeNome || 'Sorocaba e região'}</p>
           </div>
         </div>
 
@@ -336,7 +336,7 @@ export const ProfessionalDashboardView: React.FC<ProfessionalDashboardViewProps>
                 const alreadySent = req.propostas.some(p => p.profissionalId === professional.id);
                 const isUnlocked = pedidosDesbloqueados.includes(req.id) || alreadySent;
 
-                const whatsAppDirectMsg = `Olá ${req.clienteNome}! Vi seu pedido de "${req.servico}" em Sorocaba pelo portal Kairos Serviços e tenho disponibilidade para te atender. Podemos conversar?`;
+                const whatsAppDirectMsg = `Olá ${req.clienteNome}! Vi seu pedido de "${req.servico}" pelo portal Kairos Serviços e tenho disponibilidade para te atender. Podemos conversar?`;
                 const whatsAppUrl = StorageService.buildWhatsAppUrl(req.clienteWhatsapp, whatsAppDirectMsg);
 
                 return (

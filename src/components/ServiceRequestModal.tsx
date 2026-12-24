@@ -44,11 +44,11 @@ export const ServiceRequestModal: React.FC<ServiceRequestModalProps> = ({
   initialUrgency = 'normal',
   onSuccess
 }) => {
-  const availableBairros = selectedCity.bairrosPrincipais || selectedCity.bairros || ['Campolim'];
+  const availableBairros = selectedCity.bairrosPrincipais || selectedCity.bairros || [];
   const defaultBairro =
-    activeUser.bairro && availableBairros.includes(activeUser.bairro)
+    activeUser.bairro && (availableBairros.length === 0 || availableBairros.includes(activeUser.bairro))
       ? activeUser.bairro
-      : availableBairros[0] || 'Campolim';
+      : availableBairros[0] || '';
 
   const [categoriaId, setCategoriaId] = useState<string>(
     targetProfessional?.categoriaId || initialCategory || categories[0]?.id || 'cat-eletrica'
@@ -79,11 +79,11 @@ export const ServiceRequestModal: React.FC<ServiceRequestModalProps> = ({
         nextCatObj?.servicosExemplos?.[0] ||
         nextCatObj?.servicosPadrao?.[0] ||
         '';
-      const cityBairros = selectedCity.bairrosPrincipais || selectedCity.bairros || ['Campolim'];
+      const cityBairros = selectedCity.bairrosPrincipais || selectedCity.bairros || [];
       const nextBairro =
-        activeUser.bairro && cityBairros.includes(activeUser.bairro)
+        activeUser.bairro && (cityBairros.length === 0 || cityBairros.includes(activeUser.bairro))
           ? activeUser.bairro
-          : cityBairros[0] || 'Campolim';
+          : cityBairros[0] || '';
 
       setCategoriaId(nextCat);
       setServico(nextService);

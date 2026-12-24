@@ -23,6 +23,7 @@ import {
   INITIAL_AUDIT_LOGS
 } from '../data/mockData.ts';
 import { NEIGHBORHOOD_COORDINATES } from '../utils/geolocation.ts';
+import { ALL_CITIES_ID } from '../data/sorocabaNeighborhoods.ts';
 
 const STORAGE_KEYS = {
   CITIES: 'sorocaba_servicos_cities_v1',
@@ -70,7 +71,7 @@ export const StorageService = {
     save(STORAGE_KEYS.REVIEWS, INITIAL_REVIEWS);
     save(STORAGE_KEYS.AUDIT_LOGS, INITIAL_AUDIT_LOGS);
     save(STORAGE_KEYS.FAVORITES, ['pro-1', 'emp-1']);
-    save(STORAGE_KEYS.SELECTED_CITY_ID, 'cid-sorocaba');
+    save(STORAGE_KEYS.SELECTED_CITY_ID, ALL_CITIES_ID);
     save(STORAGE_KEYS.ACTIVE_USER, INITIAL_CLIENTS[0]);
   },
 
@@ -80,7 +81,7 @@ export const StorageService = {
   },
 
   getSelectedCityId(): string {
-    return load<string>(STORAGE_KEYS.SELECTED_CITY_ID, 'cid-sorocaba');
+    return load<string>(STORAGE_KEYS.SELECTED_CITY_ID, ALL_CITIES_ID);
   },
 
   setSelectedCityId(cityId: string): void {
@@ -222,6 +223,9 @@ export const StorageService = {
     descricao: string;
     bairrosAtendidos: string[];
     bairroBase?: string;
+    atendeTodaCidade?: boolean;
+    atendeCidadesVizinhas?: boolean;
+    cidadeNome?: string;
     whatsapp: string;
     telefone: string;
     cidadeId: string;
@@ -252,8 +256,11 @@ export const StorageService = {
       servicos: data.servicos,
       descricao: data.descricao,
       cidadeId: data.cidadeId,
+      cidadeNome: data.cidadeNome,
       bairrosAtendidos: data.bairrosAtendidos,
       bairroBase: baseNeighborhood,
+      atendeTodaCidade: data.atendeTodaCidade ?? true,
+      atendeCidadesVizinhas: data.atendeCidadesVizinhas ?? false,
       latitude: lat,
       longitude: lng,
       whatsapp: data.whatsapp.replace(/\D/g, ''),

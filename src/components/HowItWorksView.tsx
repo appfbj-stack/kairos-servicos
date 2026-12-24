@@ -145,7 +145,7 @@ export const HowItWorksView: React.FC<{
             </div>
             <h3 className="font-bold text-slate-900 text-sm">3. Construa sua Reputação</h3>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Colete avaliações reais de clientes em Sorocaba, exiba fotos do seu portfólio e conquiste clientes recorrentes.
+              Colete avaliações reais de clientes em Sorocaba e região, exiba fotos do seu portfólio e conquiste clientes recorrentes.
             </p>
           </div>
         </div>

@@ -100,7 +100,7 @@ export const BusinessCard: React.FC<BusinessCardProps> = ({
             </span>
             <span className="bg-white/95 text-slate-900 px-2 py-0.5 rounded-md text-[11px] font-bold shadow-xs flex items-center gap-1">
               <MapPin className="w-3 h-3 text-teal-600" />
-              {business.bairro}
+              {business.bairro}{business.cidadeNome ? ` · ${business.cidadeNome}` : ''}
             </span>
           </div>
         </div>

@@ -29,7 +29,10 @@ function mapStatus(status: Listing['status']): 'ATIVO' | 'PENDENTE' | 'BLOQUEADO
   return 'PENDENTE';
 }
 
-export function mapListingToProfessional(l: Listing, cityNeighborhoods: string[] = []): Professional {
+export function mapListingToProfessional(l: Listing, city?: City): Professional {
+  const cityNeighborhoods = city?.bairros ?? [];
+  const resolvedBairro = l.bairroTexto?.trim() || l.neighborhoodNome?.trim() || (cityNeighborhoods[0] || '');
+  const atendeToda = l.atendeTodaCidade !== false;
   return {
     id: l.id,
     usuarioId: l.userId,
@@ -42,8 +45,11 @@ export function mapListingToProfessional(l: Listing, cityNeighborhoods: string[]
     servicos: l.servicos ?? [],
     descricao: l.descricao || 'Atendimento rápido e orçamento direto pelo WhatsApp.',
     cidadeId: l.cityId,
-    bairrosAtendidos: cityNeighborhoods.length > 0 ? cityNeighborhoods : ['Centro'],
-    bairroBase: cityNeighborhoods[0] || 'Centro',
+    cidadeNome: l.cityNome || city?.nome || undefined,
+    bairrosAtendidos: atendeToda && cityNeighborhoods.length > 0 ? cityNeighborhoods : (resolvedBairro ? [resolvedBairro] : ['Centro']),
+    bairroBase: resolvedBairro || 'Centro',
+    atendeTodaCidade: atendeToda,
+    atendeCidadesVizinhas: Boolean(l.atendeCidadesVizinhas),
     latitude: l.latitude != null ? Number(l.latitude) : undefined,
     longitude: l.longitude != null ? Number(l.longitude) : undefined,
     whatsapp: l.whatsapp,
@@ -70,7 +76,9 @@ export function mapListingToProfessional(l: Listing, cityNeighborhoods: string[]
   };
 }
 
-export function mapListingToBusiness(l: Listing): Business {
+export function mapListingToBusiness(l: Listing, city?: City): Business {
+  const resolvedBairro = l.bairroTexto?.trim() || l.neighborhoodNome?.trim() || 'Centro';
+  const resolvedCityName = l.cityNome || city?.nome || 'Sorocaba';
   return {
     id: l.id,
     usuarioId: l.userId,
@@ -82,8 +90,9 @@ export function mapListingToBusiness(l: Listing): Business {
     descricao: l.descricao || 'Comércio local parceiro do Kairós Serviços.',
     categoriaId: l.categoryId,
     cidadeId: l.cityId,
-    bairro: 'Centro',
-    endereco: l.endereco || 'Sorocaba / SP',
+    cidadeNome: resolvedCityName,
+    bairro: resolvedBairro,
+    endereco: l.endereco || `${resolvedCityName} / SP`,
     telefone: l.telefone || l.whatsapp,
     whatsapp: l.whatsapp,
     horarioAtendimento: 'Seg a Sáb · 08:00 às 18:00',
@@ -133,13 +142,13 @@ export async function bootstrapFromBackend(): Promise<BackendBootstrapData | nul
           const bairrosPrincipais = nb.neighborhoods.filter((n) => n.principal).map((n) => n.nome);
           return {
             ...c,
-            bairros: bairros.length > 0 ? bairros : ['Centro'],
+            bairros,
             bairrosPrincipais,
           };
         } catch {
           return {
             ...c,
-            bairros: c.bairros?.length ? c.bairros : ['Centro'],
+            bairros: c.bairros ?? [],
           };
         }
       }),
@@ -156,11 +165,11 @@ export async function bootstrapFromBackend(): Promise<BackendBootstrapData | nul
 
     const professionals: Professional[] = listings
       .filter((l) => l.tipo === 'profissional')
-      .map((l) => mapListingToProfessional(l, cityById.get(l.cityId)?.bairros));
+      .map((l) => mapListingToProfessional(l, cityById.get(l.cityId)));
 
     const businesses: Business[] = listings
       .filter((l) => l.tipo === 'empresa')
-      .map((l) => mapListingToBusiness(l));
+      .map((l) => mapListingToBusiness(l, cityById.get(l.cityId)));
 
     let user: User | null = null;
     let requests: ServiceRequest[] = [];
@@ -212,6 +221,9 @@ export async function syncProfessionalRegistrationToBackend(input: {
   telefone?: string;
   categoriaId: string;
   cidadeId: string;
+  bairroTexto?: string;
+  atendeTodaCidade?: boolean;
+  atendeCidadesVizinhas?: boolean;
   descricao?: string;
   servicos: string[];
 }): Promise<{ userId: string; listingId: string } | null> {
@@ -229,6 +241,7 @@ export async function syncProfessionalRegistrationToBackend(input: {
     telefone: cleanWhats,
     role: 'profissional',
     cityId: input.cidadeId,
+    bairroTexto: input.bairroTexto?.trim() || undefined,
   });
 
   const { listing } = await api.ListingsApi.create({
@@ -239,6 +252,9 @@ export async function syncProfessionalRegistrationToBackend(input: {
     whatsapp: cleanWhats,
     telefone: (input.telefone || cleanWhats).replace(/\D/g, ''),
     cityId: input.cidadeId,
+    bairroTexto: input.bairroTexto?.trim() || undefined,
+    atendeTodaCidade: input.atendeTodaCidade ?? true,
+    atendeCidadesVizinhas: input.atendeCidadesVizinhas ?? false,
     servicos: input.servicos,
   });
 
@@ -253,6 +269,7 @@ export async function syncBusinessRegistrationToBackend(input: {
   telefone?: string;
   categoriaId: string;
   cidadeId: string;
+  bairroTexto?: string;
   endereco?: string;
   descricao?: string;
   site?: string;
@@ -273,6 +290,7 @@ export async function syncBusinessRegistrationToBackend(input: {
     telefone: cleanWhats,
     role: 'empresa',
     cityId: input.cidadeId,
+    bairroTexto: input.bairroTexto?.trim() || undefined,
   });
 
   const { listing } = await api.ListingsApi.create({
@@ -283,6 +301,7 @@ export async function syncBusinessRegistrationToBackend(input: {
     whatsapp: cleanWhats,
     telefone: (input.telefone || cleanWhats).replace(/\D/g, ''),
     cityId: input.cidadeId,
+    bairroTexto: input.bairroTexto?.trim() || undefined,
     endereco: input.endereco?.trim() || undefined,
     site: input.site?.trim() || undefined,
     instagram: input.instagram?.trim() || undefined,
@@ -298,6 +317,7 @@ export async function syncClientRegistrationToBackend(input: {
   password?: string;
   whatsapp: string;
   cidadeId: string;
+  bairroTexto?: string;
 }): Promise<{ userId: string } | null> {
   const cleanWhats = input.whatsapp.replace(/\D/g, '');
   const email = input.email?.trim() || buildFallbackEmail(cleanWhats, 'cli');
@@ -310,6 +330,7 @@ export async function syncClientRegistrationToBackend(input: {
     telefone: cleanWhats,
     role: 'cliente',
     cityId: isUuid(input.cidadeId) ? input.cidadeId : undefined,
+    bairroTexto: input.bairroTexto?.trim() || undefined,
   });
 
   return { userId: user.id };

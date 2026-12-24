@@ -39,31 +39,139 @@ export const INITIAL_CITIES: City[] = [
     ]
   },
   {
-    id: 'cid-votorantim',
-    nome: 'Votorantim',
+    id: 'cid-aluminio',
+    nome: 'Alumínio',
     estado: 'SP',
-    slug: 'votorantim',
+    slug: 'aluminio-sp',
     ativo: true,
     cidadePrincipal: false,
-    bairros: ['Parque Bela Vista', 'Centro', 'Vossoroca', 'Rio Acima', 'Jardim Icatu']
+    bairros: []
+  },
+  {
+    id: 'cid-aracoiaba-da-serra',
+    nome: 'Araçoiaba da Serra',
+    estado: 'SP',
+    slug: 'aracoiaba-da-serra-sp',
+    ativo: true,
+    cidadePrincipal: false,
+    bairros: []
+  },
+  {
+    id: 'cid-boituva',
+    nome: 'Boituva',
+    estado: 'SP',
+    slug: 'boituva-sp',
+    ativo: true,
+    cidadePrincipal: false,
+    bairros: []
+  },
+  {
+    id: 'cid-capela-do-alto',
+    nome: 'Capela do Alto',
+    estado: 'SP',
+    slug: 'capela-do-alto-sp',
+    ativo: true,
+    cidadePrincipal: false,
+    bairros: []
+  },
+  {
+    id: 'cid-ipero',
+    nome: 'Iperó',
+    estado: 'SP',
+    slug: 'ipero-sp',
+    ativo: true,
+    cidadePrincipal: false,
+    bairros: []
+  },
+  {
+    id: 'cid-itapetininga',
+    nome: 'Itapetininga',
+    estado: 'SP',
+    slug: 'itapetininga-sp',
+    ativo: true,
+    cidadePrincipal: false,
+    bairros: []
   },
   {
     id: 'cid-itu',
     nome: 'Itu',
     estado: 'SP',
-    slug: 'itu',
+    slug: 'itu-sp',
     ativo: true,
     cidadePrincipal: false,
-    bairros: ['Centro', 'Cidade Nova', 'Rancho Grande', 'Itu Novo Centro']
+    bairros: []
+  },
+  {
+    id: 'cid-mairinque',
+    nome: 'Mairinque',
+    estado: 'SP',
+    slug: 'mairinque-sp',
+    ativo: true,
+    cidadePrincipal: false,
+    bairros: []
+  },
+  {
+    id: 'cid-piedade',
+    nome: 'Piedade',
+    estado: 'SP',
+    slug: 'piedade-sp',
+    ativo: true,
+    cidadePrincipal: false,
+    bairros: []
+  },
+  {
+    id: 'cid-porto-feliz',
+    nome: 'Porto Feliz',
+    estado: 'SP',
+    slug: 'porto-feliz-sp',
+    ativo: true,
+    cidadePrincipal: false,
+    bairros: []
   },
   {
     id: 'cid-salto',
     nome: 'Salto',
     estado: 'SP',
-    slug: 'salto',
+    slug: 'salto-sp',
     ativo: true,
     cidadePrincipal: false,
-    bairros: ['Centro', 'Jardim Saltense', 'Jardim Marília', 'Distrito Industrial']
+    bairros: []
+  },
+  {
+    id: 'cid-salto-de-pirapora',
+    nome: 'Salto de Pirapora',
+    estado: 'SP',
+    slug: 'salto-de-pirapora-sp',
+    ativo: true,
+    cidadePrincipal: false,
+    bairros: []
+  },
+  {
+    id: 'cid-sao-roque',
+    nome: 'São Roque',
+    estado: 'SP',
+    slug: 'sao-roque-sp',
+    ativo: true,
+    cidadePrincipal: false,
+    bairros: []
+  },
+  {
+    id: 'cid-tatui',
+    nome: 'Tatuí',
+    estado: 'SP',
+    slug: 'tatui-sp',
+    ativo: true,
+    cidadePrincipal: false,
+    bairros: []
+  },
+  {
+    id: 'cid-votorantim',
+    nome: 'Votorantim',
+    estado: 'SP',
+    slug: 'votorantim-sp',
+    ativo: true,
+    cidadePrincipal: false,
+    bairros: []
   }
 ];
 

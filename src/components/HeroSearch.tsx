@@ -17,7 +17,8 @@ import { City, ServiceCategory } from '../types.ts';
 import { useLojaPrice } from '../hooks/useLojaPrice.ts';
 
 interface HeroSearchProps {
-  selectedCity: City;
+  selectedCity: City | null;
+  locationLabel?: string;
   categories: ServiceCategory[];
   onSearch: (query: string, categoryId?: string) => void;
   onSelectCategory: (categoryId: string) => void;
@@ -32,6 +33,7 @@ interface HeroSearchProps {
 
 export const HeroSearch: React.FC<HeroSearchProps> = ({
   selectedCity,
+  locationLabel,
   onSearch,
   onQuickAIQuery,
   onOpenNearMe,
@@ -68,7 +70,11 @@ export const HeroSearch: React.FC<HeroSearchProps> = ({
         {/* City Location Tag */}
         <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-700/60 border border-teal-500/30 text-teal-200 text-xs font-semibold mb-4 shadow-xs">
           <MapPin className="w-3.5 h-3.5 text-amber-300" />
-          <span>Atendendo em {selectedCity.nome} e toda a região metropolitana</span>
+          <span>
+            {selectedCity
+              ? `Atendendo em ${selectedCity.nome} e cidades vizinhas`
+              : `Atendendo em ${locationLabel || 'Sorocaba e região'} · 16 cidades`}
+          </span>
         </div>
 
         {/* Hero Title */}
@@ -78,7 +84,7 @@ export const HeroSearch: React.FC<HeroSearchProps> = ({
 
         {/* Hero Subtitle */}
         <p className="text-base sm:text-lg text-teal-100/90 font-normal max-w-2xl mx-auto mb-6">
-          Profissionais autônomos, empresas e serviços perto de você com contato direto via WhatsApp.
+          Profissionais autônomos e lojas locais em <strong>Sorocaba e região</strong> (Votorantim, Itu, Salto, Tatuí, Itapetininga, São Roque e mais) com contato direto via WhatsApp.
         </p>
 
         {/* PROMINENT ABOVE-THE-FOLD REGISTRATION BLOCK (Professionals + Clients + Stores) */}

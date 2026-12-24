@@ -85,7 +85,7 @@ router.get(
       })
       .from(serviceRequests)
       .where(and(
-        eq(serviceRequests.cityId, me.cityId),
+        ...(me.atendeCidadesVizinhas ? [] : [eq(serviceRequests.cityId, me.cityId)]),
         eq(serviceRequests.status, 'aberto'),
         eq(serviceRequests.categoryId, me.categoryId),
         ne(serviceRequests.clienteId, req.user!.id),

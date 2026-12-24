@@ -180,25 +180,30 @@ export const BAIRROS_SOROCABA_E_REGIAO: string[] = [
   'Zona Oeste',
   'Zona Leste',
   'Zona Sul',
-  // Região Metropolitana de Sorocaba (RMS)
-  'Alumínio (Região)',
-  'Araçoiaba da Serra (Região)',
-  'Boituva (Região)',
-  'Capela do Alto (Região)',
-  'Iperó (Região)',
-  'Itu (Região)',
-  'Mairinque (Região)',
-  'Piedade (Região)',
-  'Porto Feliz (Região)',
-  'Salto (Região)',
-  'Salto de Pirapora (Região)',
-  'São Roque (Região)',
-  'Votorantim — Centro',
-  'Votorantim — Parque Bela Vista',
-  'Votorantim — Rio Acima',
-  'Votorantim — Vossoroca',
-  'Votorantim — Jardim Icatu',
-  'Votorantim (Região)',
+];
+
+export const ALL_CITIES_ID = '__all__';
+
+export const REGIONAL_CITIES_HIGHLIGHT =
+  'Votorantim, Itu, Salto, Tatuí, Itapetininga, São Roque e demais cidades da região';
+
+export const REGIONAL_CITY_NAMES: string[] = [
+  'Sorocaba',
+  'Votorantim',
+  'Itu',
+  'Salto',
+  'Salto de Pirapora',
+  'Araçoiaba da Serra',
+  'Iperó',
+  'Boituva',
+  'Porto Feliz',
+  'São Roque',
+  'Mairinque',
+  'Alumínio',
+  'Piedade',
+  'Capela do Alto',
+  'Tatuí',
+  'Itapetininga',
 ];
 
 /** Normaliza string removendo acentos e convertendo para minúsculas para busca rápida. */
@@ -210,23 +215,38 @@ export function normalizeText(value: string): string {
     .trim();
 }
 
+export function isLegacyCityNeighborhood(name: string): boolean {
+  const norm = normalizeText(name);
+  return norm.includes('(regiao)') || norm.startsWith('votorantim —') || norm.startsWith('votorantim -');
+}
+
+export function isSorocabaCity(city?: City | null): boolean {
+  if (!city || city.id === ALL_CITIES_ID) return false;
+  return (
+    normalizeText(city.nome || '').includes('sorocaba') ||
+    normalizeText(city.slug || '').includes('sorocaba')
+  );
+}
+
 /**
- * Retorna a lista completa, sem duplicatas e em ordem alfabética (A-Z) de bairros da cidade.
- * Para Sorocaba, combina os bairros vindos do banco com a lista completa de Sorocaba e região.
+ * Retorna a lista limpa, sem duplicatas e em ordem alfabética (A-Z) de bairros da cidade escolhida.
+ * - Sorocaba: combina os bairros do banco (sem entradas "(Região)") com a lista limpa de Sorocaba.
+ * - Outras cidades: retorna apenas bairros próprios daquela cidade (vazio = digitação livre).
+ * - Todas as cidades / null: retorna [].
  */
 export function getCityNeighborhoods(city?: City | null): string[] {
-  const fromCity = [...(city?.bairros || []), ...(city?.bairrosPrincipais || [])];
-  const isSorocaba =
-    !city ||
-    normalizeText(city.nome || '').includes('sorocaba') ||
-    normalizeText(city.slug || '').includes('sorocaba');
+  if (!city || city.id === ALL_CITIES_ID) return [];
 
-  const combined = isSorocaba ? [...fromCity, ...BAIRROS_SOROCABA_E_REGIAO] : fromCity;
+  const fromCity = [...(city.bairros || []), ...(city.bairrosPrincipais || [])].filter(
+    (b) => b && !isLegacyCityNeighborhood(b),
+  );
+
+  const combined = isSorocabaCity(city) ? [...fromCity, ...BAIRROS_SOROCABA_E_REGIAO] : fromCity;
 
   const uniqueByKey = new Map<string, string>();
   for (const raw of combined) {
     const clean = raw.trim();
-    if (!clean) continue;
+    if (!clean || isLegacyCityNeighborhood(clean)) continue;
     const key = normalizeText(clean);
     if (!uniqueByKey.has(key)) {
       uniqueByKey.set(key, clean);

@@ -42,6 +42,7 @@ export interface User {
   role: UserRole;
   cidadeId: string;
   bairro?: string;
+  bairroTexto?: string | null;
   avatarUrl?: string;
   criadoEm: string;
 }
@@ -84,8 +85,11 @@ export interface Professional {
   servicos: string[];
   descricao: string;
   cidadeId: string;
+  cidadeNome?: string;
   bairrosAtendidos: string[];
   bairroBase?: string;
+  atendeTodaCidade?: boolean;
+  atendeCidadesVizinhas?: boolean;
   latitude?: number;
   longitude?: number;
   whatsapp: string;
@@ -119,6 +123,7 @@ export interface Business {
   descricao: string;
   categoriaId: string;
   cidadeId: string;
+  cidadeNome?: string;
   bairro: string;
   endereco: string;
   telefone: string;
@@ -162,6 +167,7 @@ export interface ServiceRequest {
   servico: string;
   descricao: string;
   cidadeId: string;
+  cidadeNome?: string;
   bairro: string;
   dataDesejada: string;
   horarioPreferencia: 'manha' | 'tarde' | 'noite' | 'qualquer';
@@ -250,7 +256,12 @@ export interface Listing {
   telefone?: string | null;
   emailPublico?: string | null;
   cityId: string;
+  cityNome?: string | null;
   neighborhoodId?: string | null;
+  neighborhoodNome?: string | null;
+  bairroTexto?: string | null;
+  atendeTodaCidade?: boolean;
+  atendeCidadesVizinhas?: boolean;
   endereco?: string | null;
   latitude?: string | number | null;
   longitude?: string | number | null;

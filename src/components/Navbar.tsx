@@ -22,14 +22,16 @@ import { User as UserType, City, UserRole } from '../types.ts';
 import { StorageService } from '../services/storage.ts';
 import { PWAInstallButton } from './PWAInstallButton.tsx';
 import { useLojaPrice } from '../hooks/useLojaPrice.ts';
+import { ALL_CITIES_ID } from '../data/sorocabaNeighborhoods.ts';
 
 interface NavbarProps {
   currentTab: string;
   setCurrentTab: (tab: string) => void;
   activeUser: UserType;
   isAuthenticated: boolean;
-  selectedCity: City;
-  setSelectedCity: (city: City) => void;
+  selectedCityId: string;
+  selectedCity: City | null;
+  onSelectCityId: (cityId: string) => void;
   cities: City[];
   favoritesCount: number;
   openOrdersCount: number;
@@ -48,8 +50,9 @@ export const Navbar: React.FC<NavbarProps> = ({
   setCurrentTab,
   activeUser,
   isAuthenticated,
+  selectedCityId,
   selectedCity,
-  setSelectedCity,
+  onSelectCityId,
   cities,
   favoritesCount,
   openOrdersCount,
@@ -119,21 +122,40 @@ export const Navbar: React.FC<NavbarProps> = ({
               onClick={() => setCityDropdownOpen(!cityDropdownOpen)}
               className="flex items-center gap-1 font-semibold text-white hover:text-teal-300 transition cursor-pointer"
             >
-              <span>{selectedCity.nome} / {selectedCity.estado}</span>
+              <span>
+                {selectedCity
+                  ? `${selectedCity.nome} / ${selectedCity.estado}`
+                  : 'Sorocaba e Região'}
+              </span>
               <ChevronDown className="w-3 h-3" />
             </button>
             {cityDropdownOpen && (
-              <div className="absolute left-0 mt-1 w-48 rounded-lg bg-slate-800 border border-slate-700 shadow-xl py-1 z-50 text-white">
+              <div className="absolute left-0 mt-1 w-64 max-h-80 overflow-y-auto rounded-lg bg-slate-800 border border-slate-700 shadow-xl py-1 z-50 text-white">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSelectCityId(ALL_CITIES_ID);
+                    StorageService.setSelectedCityId(ALL_CITIES_ID);
+                    setCityDropdownOpen(false);
+                  }}
+                  className={`w-full text-left px-3 py-2 text-xs flex items-center justify-between hover:bg-slate-700 transition cursor-pointer border-b border-slate-700/80 ${
+                    selectedCityId === ALL_CITIES_ID ? 'bg-teal-900/60 text-teal-300 font-bold' : ''
+                  }`}
+                >
+                  <span>Todas as cidades da região</span>
+                  <span className="text-[10px] bg-amber-400/20 text-amber-300 px-1.5 py-0.5 rounded">Região</span>
+                </button>
                 {cities.filter(c => c.ativo).map(city => (
                   <button
                     key={city.id}
+                    type="button"
                     onClick={() => {
-                      setSelectedCity(city);
+                      onSelectCityId(city.id);
                       StorageService.setSelectedCityId(city.id);
                       setCityDropdownOpen(false);
                     }}
                     className={`w-full text-left px-3 py-1.5 text-xs flex items-center justify-between hover:bg-slate-700 transition cursor-pointer ${
-                      city.id === selectedCity.id ? 'bg-teal-900/60 text-teal-300 font-bold' : ''
+                      city.id === selectedCityId ? 'bg-teal-900/60 text-teal-300 font-bold' : ''
                     }`}
                   >
                     <span>{city.nome} ({city.estado})</span>

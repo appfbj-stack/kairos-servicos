@@ -20,6 +20,7 @@ import {
   users,
   settings,
 } from './schema.ts';
+import { REGIONAL_CITIES } from './regionalBootstrap.ts';
 
 const BAIRROS_SOROCABA = [
   'Centro', 'Campolim', 'Wanel Ville', 'Éden', 'Zona Industrial',
@@ -46,8 +47,6 @@ const BAIRROS_SOROCABA = [
   'Vila João Romão', 'Vila Leão', 'Vila Lucy', 'Vila Mineirão', 'Vila Nova Sorocaba',
   'Vila Progresso', 'Vila Rica', 'Vila Sabiá', 'Vila Santa Rita', 'Vila Santana',
   'Vila Trujillo', 'Vila Yolanda', 'Vila Zacarias',
-  'Votorantim (Região)', 'Araçoiaba da Serra (Região)', 'Salto de Pirapora (Região)',
-  'Itu (Região)', 'Salto (Região)', 'Iperó (Região)', 'Porto Feliz (Região)', 'Piedade (Região)',
 ];
 
 const CATEGORIAS_PADRAO = [
@@ -158,25 +157,27 @@ async function main() {
     console.log('[seed] · admin já existe, pulando');
   }
 
-  // ---------- Cidades ----------
-  const sorocabaExisting = await db.select().from(cities).where(eq(cities.slug, 'sorocaba-sp')).limit(1);
-  let sorocabaId: string;
-
-  if (sorocabaExisting.length === 0) {
-    const [inserted] = await db.insert(cities).values({
-      nome: 'Sorocaba',
-      estado: 'SP',
-      slug: 'sorocaba-sp',
-      cidadePrincipal: true,
-    }).returning();
-    sorocabaId = inserted!.id;
-    // eslint-disable-next-line no-console
-    console.log('[seed] ✓ cidade Sorocaba/SP criada');
-  } else {
-    sorocabaId = sorocabaExisting[0]!.id;
-    // eslint-disable-next-line no-console
-    console.log('[seed] · Sorocaba já existe, pulando');
+  // ---------- Cidades (Sorocaba + região) ----------
+  let sorocabaId = '';
+  for (const rc of REGIONAL_CITIES) {
+    const existing = await db.select().from(cities).where(eq(cities.slug, rc.slug)).limit(1);
+    if (existing.length === 0) {
+      const [inserted] = await db.insert(cities).values({
+        nome: rc.nome,
+        estado: rc.estado,
+        slug: rc.slug,
+        cidadePrincipal: rc.cidadePrincipal,
+        ativo: true,
+      }).returning();
+      if (rc.cidadePrincipal) sorocabaId = inserted!.id;
+      // eslint-disable-next-line no-console
+      console.log(`[seed] ✓ cidade ${rc.nome}/${rc.estado} criada`);
+    } else {
+      if (rc.cidadePrincipal) sorocabaId = existing[0]!.id;
+    }
   }
+  // eslint-disable-next-line no-console
+  console.log(`[seed] ✓ ${REGIONAL_CITIES.length} cidades da região processadas`);
 
   // ---------- Bairros ----------
   const existingBairros = await db.select().from(neighborhoods).where(eq(neighborhoods.cityId, sorocabaId));

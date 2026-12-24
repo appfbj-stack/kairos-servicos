@@ -133,8 +133,17 @@ export const ProfessionalCard: React.FC<ProfessionalCardProps> = ({
 
           <span className="text-xs text-slate-400 truncate flex items-center gap-1">
             <MapPin className="w-3 h-3 text-slate-400 shrink-0" />
-            <span className="truncate">{professional.bairroBase || professional.bairrosAtendidos[0] || 'Sorocaba'}</span>
+            <span className="truncate">
+              {professional.bairroBase || professional.bairrosAtendidos[0] || 'Centro'}
+              {professional.cidadeNome ? ` · ${professional.cidadeNome}` : ''}
+            </span>
           </span>
+
+          {professional.atendeCidadesVizinhas && (
+            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-sky-50 text-sky-700 border border-sky-200">
+              Atende região
+            </span>
+          )}
         </div>
 
         {/* Short Bio */}
