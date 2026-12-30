@@ -17,7 +17,11 @@ export default defineConfig(({mode}) => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
-        filename: 'sw-v2.js',
+        // Mantido em /sw.js (o mesmo path das primeiras versões) de propósito:
+        // o browser só atualiza um Service Worker quando o path é o mesmo.
+        // Com o path trocado, quem ainda tinha o SW antigo ficava preso numa
+        // versão congelada do site (index.html antigo servido do cache).
+        filename: 'sw.js',
         includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png'],
         manifest: {
           id: '/',
