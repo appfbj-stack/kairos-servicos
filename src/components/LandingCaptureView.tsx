@@ -11,7 +11,12 @@ import {
   Briefcase,
   User as UserIcon,
   MessageCircle,
-  ExternalLink
+  ExternalLink,
+  Sparkles,
+  Coins,
+  Gift,
+  ShieldCheck,
+  BadgeCheck
 } from 'lucide-react';
 import { City, ServiceCategory, Professional, User } from '../types.ts';
 import { StorageService } from '../services/storage.ts';
@@ -23,6 +28,8 @@ import { LgpdConsentCheckbox } from './LgpdConsentCheckbox.tsx';
 import { NeighborhoodCombobox } from './NeighborhoodCombobox.tsx';
 import { getCityNeighborhoods, REGIONAL_CITIES_HIGHLIGHT, REGIONAL_CITY_NAMES } from '../data/sorocabaNeighborhoods.ts';
 import { trackPixel } from '../utils/pixel.ts';
+import { usePlanCatalog } from '../hooks/usePlanCatalog.ts';
+import { formatarPrecoPlano } from '../services/planCatalog.ts';
 
 import heroProImg from '../assets/images/lp_hero_pro_1797670427077.jpg';
 import heroClientImg from '../assets/images/lp_hero_client_1797670427125.jpg';
@@ -45,12 +52,37 @@ interface LandingCaptureViewProps {
 const DEFAULT_PRO_AVATAR = heroProImg;
 const DEFAULT_CLIENT_AVATAR = heroClientImg;
 
+// Grupo de WhatsApp exclusivo dos profissionais (Fase 1).
+// Só entra em telas de profissional — nunca em cliente nem em lojista.
+const WHATSAPP_PROFISSIONAIS_GROUP_URL =
+  'https://chat.whatsapp.com/EyOMEJbZPVCCa1BWkN5aMf?s=cl&p=a&iam=2';
+
+// WhatsApp direto da Kairós Tecnologia (Sorocaba/SP) — botão flutuante do site.
+const WHATSAPP_DIRETO_NUMERO = '5515991522240';
+const WHATSAPP_DIRETO_DISPLAY = '(15) 99152-2240';
+const WHATSAPP_DIRETO_URL = `https://wa.me/${WHATSAPP_DIRETO_NUMERO}`;
+
+const WhatsAppProfissionaisGroupButton: React.FC<{ id: string; className?: string }> = ({
+  id,
+  className = '',
+}) => (
+  <a
+    id={id}
+    href={WHATSAPP_PROFISSIONAIS_GROUP_URL}
+    target="_blank"
+    rel="noopener noreferrer"
+    className={`w-full px-5 py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold transition-colors inline-flex items-center justify-center gap-2 cursor-pointer ${className}`}
+  >
+    <MessageCircle className="w-4 h-4 shrink-0" />
+    <span>Entrar no grupo de profissionais no WhatsApp</span>
+  </a>
+);
+
 export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
   initialAudience = 'profissional',
   selectedCity,
   cities,
   categories,
-  professionalsCount,
   onChangeCity,
   onEnterMarketplace,
   onProfessionalRegistered,
@@ -60,6 +92,12 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
   const [copiedLinkType, setCopiedLinkType] = useState<'profissional' | 'cliente' | null>(null);
   const [heroImgFailed, setHeroImgFailed] = useState(false);
   const [tradesImgFailed, setTradesImgFailed] = useState(false);
+  const { freeCredits, plans: planCatalog } = usePlanCatalog();
+  const { precos, creditos, precoMinimo } = usePlanCatalog();
+
+  const planosOrdenados = [...planCatalog].sort(
+    (a, b) => (a.creditsPerMonth || 0) - (b.creditsPerMonth || 0)
+  );
 
   const activeCities = cities.filter(c => c.ativo);
 
@@ -67,19 +105,15 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
   const [proNome, setProNome] = useState('');
   const [proWhatsapp, setProWhatsapp] = useState('');
   const [proEmail, setProEmail] = useState('');
-  const [proCategoriaId, setProCategoriaId] = useState(categories[0]?.id || 'cat-eletrica');
+  const [proCategoriaId, setProCategoriaId] = useState('');
   const [proTitulo, setProTitulo] = useState('');
   const [proCidadeId, setProCidadeId] = useState(selectedCity.id);
   const proCity = activeCities.find(c => c.id === proCidadeId) || selectedCity;
   const proCityNeighborhoods = getCityNeighborhoods(proCity);
-  const [proBairroBase, setProBairroBase] = useState(proCityNeighborhoods[0] || '');
-  const [proAtendeTodaCidade, setProAtendeTodaCidade] = useState(true);
+  const [proBairroBase, setProBairroBase] = useState('');
+  const [proAtendeTodaCidade, setProAtendeTodaCidade] = useState(false);
   const [proAtendeCidadesVizinhas, setProAtendeCidadesVizinhas] = useState(false);
-  const [proServicos, setProServicos] = useState<string[]>(() => {
-    const firstCat = categories[0];
-    const firstSug = firstCat?.servicosPadrao?.[0] || firstCat?.servicosExemplos?.[0];
-    return firstSug ? [firstSug] : ['Atendimento em domicílio'];
-  });
+  const [proServicos, setProServicos] = useState<string[]>([]);
   const [proNovoServico, setProNovoServico] = useState('');
   const [proDescricao, setProDescricao] = useState('');
   const [proErrors, setProErrors] = useState<Record<string, string>>({});
@@ -115,7 +149,7 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
     setProCidadeId(selectedCity.id);
     setCliCidadeId(selectedCity.id);
     const firstNeighborhood = getCityNeighborhoods(selectedCity)[0] || '';
-    setProBairroBase(firstNeighborhood);
+    setProBairroBase('');
     setCliBairro(firstNeighborhood);
   }, [selectedCity.id]);
 
@@ -168,12 +202,9 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
     currentProCategory?.servicosPadrao || currentProCategory?.servicosExemplos || [];
 
   const handleProCategoryChange = (catId: string) => {
+    // Trocar de categoria zera os serviços marcados: o profissional escolhe os dele.
     setProCategoriaId(catId);
-    const found = categories.find(c => c.id === catId);
-    const sugs = found?.servicosPadrao || found?.servicosExemplos || [];
-    if (sugs.length > 0) {
-      setProServicos(sugs.slice(0, 2));
-    }
+    setProServicos([]);
   };
 
   const handleAddProService = (srv: string) => {
@@ -202,6 +233,12 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
     }
     if (!proTitulo.trim()) {
       errs.titulo = 'Informe sua função principal (ex: Eletricista, Pedreiro, Ajudante).';
+    }
+    if (!proCategoriaId) {
+      errs.categoria = 'Escolha a categoria principal do serviço que você faz.';
+    }
+    if (!proBairroBase.trim()) {
+      errs.bairro = 'Informe o bairro onde você atende.';
     }
     if (proServicos.length === 0) {
       errs.servicos = 'Adicione pelo menos 1 serviço que você realiza.';
@@ -491,6 +528,20 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
                       </span>
                     ))}
                   </div>
+
+                  {/* Founder Batch Highlight — no lugar do contador de profissionais */}
+                  {audience === 'profissional' && (
+                    <div className="rounded-2xl border-2 border-amber-400 bg-amber-50/80 p-4 sm:p-5 space-y-2">
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500 px-2.5 py-1 text-[11px] font-black uppercase tracking-wide text-slate-950">
+                        <Sparkles className="w-3.5 h-3.5" />
+                        <span>500 primeiros</span>
+                      </span>
+                      <p className="text-sm sm:text-base font-extrabold text-slate-900 leading-snug">
+                        Faça parte dos 500 primeiros profissionais da plataforma — cadastro grátis +{' '}
+                        {freeCredits} créditos grátis, sem comissão, preço de inauguração por tempo limitado.
+                      </p>
+                    </div>
+                  )}
                 </div>
 
                 {/* Single Primary CTA + Quiet Secondary Share Utility */}
@@ -536,7 +587,7 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
                   {/* Quiet inline trust note */}
                   <p className="text-xs text-slate-500">
                     {audience === 'profissional'
-                      ? 'Cadastro 100% grátis · 5 créditos de teste (5 telefones de clientes) · Depois recarregue só se quiser continuar'
+                      ? `Cadastro 100% grátis · ${freeCredits} créditos de teste (${freeCredits} telefones de clientes) · Depois recarregue só se quiser continuar`
                       : 'Cadastro em 1 minuto · Sem intermediários financeiros · Avaliação real de vizinhos'}
                   </p>
                 </div>
@@ -585,16 +636,8 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
               </div>
             </div>
 
-            {/* Full-Width 4-Column Quantitative Proof & Launch Strip */}
-            <div className="mt-12 pt-8 border-t border-slate-200 grid grid-cols-2 lg:grid-cols-4 gap-6 sm:gap-8">
-              <div>
-                <p className="text-2xl sm:text-3xl font-extrabold text-slate-900 tabular-nums">
-                  {professionalsCount}+
-                </p>
-                <p className="text-xs sm:text-sm text-slate-600 mt-1">
-                  Profissionais ativos na rede local
-                </p>
-              </div>
+            {/* Full-Width 3-Column Quantitative Proof & Launch Strip */}
+            <div className="mt-12 pt-8 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-3 gap-6 sm:gap-8">
               <div>
                 <p className="text-2xl sm:text-3xl font-extrabold text-slate-900 tabular-nums">
                   {categories.length}
@@ -608,7 +651,7 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
                   5 Grátis
                 </p>
                 <p className="text-xs sm:text-sm text-slate-600 mt-1">
-                  Créditos iniciais + planos a partir de R$ 29,90 (0% comissão)
+                  Créditos iniciais + planos a partir de {precoMinimo} (0% comissão)
                 </p>
               </div>
               <div>
@@ -646,7 +689,7 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
                   01. Vantagem de entrar agora na Fase 1 (Profissionais)
                 </h3>
                 <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-2xl">
-                  Quem se cadastra agora na abertura da plataforma em <strong>Sorocaba e região</strong> ({REGIONAL_CITIES_HIGHLIGHT}) entra 100% de graça com perfil ativo e ganha 5 créditos de teste (5 contatos de clientes) para conversar, testar a plataforma e fechar os primeiros serviços antes de começar a pagar por créditos.
+                  Quem se cadastra agora na abertura da plataforma em <strong>Sorocaba e região</strong> ({REGIONAL_CITIES_HIGHLIGHT}) entra 100% de graça com perfil ativo e ganha {freeCredits} créditos de teste ({freeCredits} contatos de clientes) para conversar, testar a plataforma e fechar os primeiros serviços antes de começar a pagar por créditos.
                 </p>
               </div>
 
@@ -685,10 +728,10 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
 
               <div className="pt-6 border-t border-slate-800 space-y-2">
                 <p className="text-3xl font-extrabold text-amber-400 tabular-nums">
-                  R$ 29,90
+                  {precoMinimo}
                 </p>
                 <p className="text-xs text-slate-300 leading-relaxed">
-                  Plano Básico mensal com 20 créditos (ou 50 créditos por R$ 49,90 e 80 créditos por R$ 79,90) com liberação automática.
+                  Plano Básico mensal com {creditos.basico_20 ?? 20} créditos (ou {creditos.profissional_50 ?? 50} créditos por {precos.profissional_50} e {creditos.premium_80 ?? 80} créditos por {precos.premium_80}) com liberação automática.
                 </p>
               </div>
             </div>
@@ -748,6 +791,113 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
           </div>
         </section>
 
+        {/* SECTION 2.5: TABELA DE PLANOS LADO A LADO */}
+        <section id="planos-profissionais" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 lg:py-18">
+          <div className="max-w-3xl space-y-3">
+            <p className="text-xs font-semibold text-teal-700">Planos de profissionais</p>
+            <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 text-balance">
+              Você paga só pelos contatos que quer liberar.
+            </h2>
+            <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
+              <strong className="text-slate-900">1 crédito = 1 contato de cliente no WhatsApp direto</strong>, sem
+              comissão sobre o serviço que você fechar. O cadastro é 100% grátis e você começa com{' '}
+              {freeCredits} créditos de teste — sem mensalidade.
+            </p>
+          </div>
+
+          <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {/* Plano Grátis */}
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 flex flex-col gap-3">
+              <div>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 text-emerald-800 px-2.5 py-1 text-[11px] font-black uppercase tracking-wide">
+                  <Gift className="w-3.5 h-3.5" />
+                  <span>Para começar</span>
+                </span>
+                <h3 className="mt-2 text-lg font-extrabold text-slate-900">Grátis</h3>
+                <p className="mt-1 text-2xl font-extrabold text-slate-900 tabular-nums">R$ 0,00</p>
+                <p className="text-xs text-slate-600 mt-1">
+                  {freeCredits} créditos de teste para começar
+                </p>
+              </div>
+              <ul className="space-y-1.5 text-xs text-slate-600 flex-1">
+                <li className="flex items-start gap-1.5">
+                  <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                  <span>Cadastro e perfil ativo, sem mensalidade</span>
+                </li>
+                <li className="flex items-start gap-1.5">
+                  <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                  <span>{freeCredits} contatos de cliente no WhatsApp</span>
+                </li>
+                <li className="flex items-start gap-1.5">
+                  <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                  <span>Zero comissão sobre o serviço</span>
+                </li>
+              </ul>
+              <button
+                type="button"
+                onClick={() => scrollToSection('formulario-cadastro')}
+                className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold transition-colors cursor-pointer"
+              >
+                <span>Começar agora, de graça</span>
+              </button>
+            </div>
+
+            {/* Planos pagos (preços vindos de /api/plans) */}
+            {planosOrdenados.map((plan) => (
+              <div
+                key={plan.slug}
+                className={`rounded-2xl border p-5 sm:p-6 flex flex-col gap-3 ${
+                  plan.popular
+                    ? 'border-amber-400 bg-amber-50/70 shadow-sm'
+                    : 'border-slate-200 bg-white'
+                }`}
+              >
+                <div>
+                  {plan.badge && (
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-900 text-white px-2.5 py-1 text-[11px] font-black uppercase tracking-wide">
+                      {plan.popular && <Sparkles className="w-3.5 h-3.5" />}
+                      <span>{plan.badge}</span>
+                    </span>
+                  )}
+                  <h3 className="mt-2 text-lg font-extrabold text-slate-900">{plan.name}</h3>
+                  <p className="mt-1 text-2xl font-extrabold text-slate-900 tabular-nums">
+                    {formatarPrecoPlano(plan.priceMonthly)}
+                    <span className="text-sm font-bold text-slate-500">/mês</span>
+                  </p>
+                  <p className="text-xs text-slate-600 mt-1">
+                    {plan.creditsPerMonth} créditos por mês
+                  </p>
+                </div>
+                <ul className="space-y-1.5 text-xs text-slate-600 flex-1">
+                  <li className="flex items-start gap-1.5">
+                    <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                    <span>{plan.creditsPerMonth} contatos de cliente no WhatsApp</span>
+                  </li>
+                  <li className="flex items-start gap-1.5">
+                    <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                    <span>Créditos liberados todo mês</span>
+                  </li>
+                  <li className="flex items-start gap-1.5">
+                    <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                    <span>Zero comissão sobre o serviço</span>
+                  </li>
+                </ul>
+                <button
+                  type="button"
+                  onClick={() => scrollToSection('formulario-cadastro')}
+                  className={`w-full py-3 rounded-xl text-sm font-bold transition-colors cursor-pointer ${
+                    plan.popular
+                      ? 'bg-amber-500 hover:bg-amber-600 text-slate-950'
+                      : 'bg-slate-900 hover:bg-slate-800 text-white'
+                  }`}
+                >
+                  <span>Quero este plano</span>
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
+
         {/* SECTION 3: INTERACTIVE LEAD CAPTURE FORM (CONVERSION / ACTION) */}
         <section id="formulario-cadastro" className="bg-white border-t border-slate-200 py-14 lg:py-20">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -788,88 +938,58 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
                     <span className="font-bold text-teal-700 tabular-nums">3.</span>
                     <span>
                       {audience === 'profissional'
-                        ? 'Acesso imediato ao Painel Profissional com 5 créditos de teste (5 telefones de clientes).'
+                        ? `Acesso imediato ao Painel Profissional com ${freeCredits} créditos de teste (${freeCredits} telefones de clientes).`
                         : 'Acompanhe propostas, compare valores e avalie o atendimento.'}
                     </span>
                   </div>
                 </div>
 
-                {/* Direct Campaign Links for Sharing */}
-                <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
-                  <h3 className="text-sm font-bold text-slate-900">
-                    Links diretos para divulgação em WhatsApp e anúncios
-                  </h3>
-                  <p className="text-xs text-slate-600 leading-relaxed">
-                    Use o link da Fase 1 para captar profissionais primeiro e o link da Fase 2 quando abrir para clientes.
+                {/* Trust Block — quem está atrás o produto */}
+                <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 space-y-4">
+                  <div className="flex items-center gap-4">
+                    {/* Trocar por <img src={fotoDev}> quando o retrato do dev for enviado */}
+                    <div className="h-16 w-16 shrink-0 rounded-full bg-gradient-to-br from-teal-600 via-teal-700 to-slate-900 text-white grid place-items-center text-xl font-black ring-4 ring-teal-50">
+                      FB
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-base font-extrabold text-slate-900 leading-tight">
+                        Fernando Borges
+                      </p>
+                      <p className="text-xs text-slate-600 leading-snug">
+                        Desenvolvedor · Kairós Tecnologia, Sorocaba/SP
+                      </p>
+                    </div>
+                  </div>
+
+                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                    Kairos Serviços é da <strong className="text-slate-900">Kairós Tecnologia</strong>, de
+                    Sorocaba/SP — Fernando Borges, desenvolvedor.
                   </p>
 
-                  <div className="space-y-2 pt-1">
-                    <div className="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-xl border border-slate-200">
-                      <span className="text-xs font-semibold text-slate-800 truncate">
-                        Fase 1 · Link para Profissionais
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="flex items-center gap-2 rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2.5">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                      <span className="text-[11px] font-bold text-emerald-900 leading-tight">
+                        Cadastro 100% grátis
                       </span>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => handleCopyShareLink('profissional')}
-                          className="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1"
-                        >
-                          {copiedLinkType === 'profissional' ? (
-                            <>
-                              <Check className="w-3.5 h-3.5 text-emerald-400" />
-                              <span>Copiado</span>
-                            </>
-                          ) : (
-                            <>
-                              <Copy className="w-3.5 h-3.5" />
-                              <span>Copiar</span>
-                            </>
-                          )}
-                        </button>
-                        <a
-                          href={buildWhatsAppInviteUrl('profissional')}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="p-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white transition-colors"
-                          title="Enviar link de profissionais no WhatsApp"
-                        >
-                          <Share2 className="w-3.5 h-3.5" />
-                        </a>
-                      </div>
                     </div>
-
-                    <div className="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-xl border border-slate-200">
-                      <span className="text-xs font-semibold text-slate-800 truncate">
-                        Fase 2 · Link para Clientes
+                    <div className="flex items-center gap-2 rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2.5">
+                      <Coins className="w-4 h-4 text-emerald-600 shrink-0" />
+                      <span className="text-[11px] font-bold text-emerald-900 leading-tight">
+                        Zero comissão sobre o serviço
                       </span>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => handleCopyShareLink('cliente')}
-                          className="px-2.5 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1"
-                        >
-                          {copiedLinkType === 'cliente' ? (
-                            <>
-                              <Check className="w-3.5 h-3.5 text-emerald-300" />
-                              <span>Copiado</span>
-                            </>
-                          ) : (
-                            <>
-                              <Copy className="w-3.5 h-3.5" />
-                              <span>Copiar</span>
-                            </>
-                          )}
-                        </button>
-                        <a
-                          href={buildWhatsAppInviteUrl('cliente')}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="p-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white transition-colors"
-                          title="Enviar link de clientes no WhatsApp"
-                        >
-                          <Share2 className="w-3.5 h-3.5" />
-                        </a>
-                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2.5">
+                      <Gift className="w-4 h-4 text-emerald-600 shrink-0" />
+                      <span className="text-[11px] font-bold text-emerald-900 leading-tight">
+                        {freeCredits} créditos de teste
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2 rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2.5">
+                      <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+                      <span className="text-[11px] font-bold text-emerald-900 leading-tight">
+                        Dados protegidos pela LGPD
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -947,6 +1067,14 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
                             <span>Indicar outro profissional</span>
                           </a>
                         </div>
+
+                        <div className="max-w-md mx-auto pt-2 space-y-3">
+                          <p className="text-sm text-slate-600 leading-relaxed">
+                            Cadastro feito! Agora entre no grupo de profissionais para acompanhar os
+                            avisos e os pedidos quando começarmos a trazer os clientes.
+                          </p>
+                          <WhatsAppProfissionaisGroupButton id="btn-lp-pro-sucesso-grupo-whatsapp" />
+                        </div>
                       </div>
                     ) : (
                       <form onSubmit={handleSubmitProfessional} className="space-y-5" noValidate>
@@ -1002,14 +1130,18 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
                               id="lp-pro-categoria"
                               value={proCategoriaId}
                               onChange={(e) => handleProCategoryChange(e.target.value)}
-                              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-600"
+                              className={`w-full px-3.5 py-2.5 rounded-xl border bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-600 ${
+                                proErrors.categoria ? 'border-rose-400' : 'border-slate-300'
+                              }`}
                             >
+                              <option value="">Escolha a categoria...</option>
                               {categories.map(c => (
                                 <option key={c.id} value={c.id}>
                                   {c.nome}
                                 </option>
                               ))}
                             </select>
+                            {proErrors.categoria && <p className="text-xs text-rose-600 mt-1">{proErrors.categoria}</p>}
                           </div>
 
                           <div>
@@ -1043,7 +1175,7 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
                                 const nextId = e.target.value;
                                 setProCidadeId(nextId);
                                 const nextCity = activeCities.find(c => c.id === nextId);
-                                setProBairroBase(getCityNeighborhoods(nextCity)[0] || '');
+                                setProBairroBase('');
                               }}
                               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-600"
                             >
@@ -1071,6 +1203,7 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
                               }
                               required
                             />
+                            {proErrors.bairro && <p className="text-xs text-rose-600 mt-1">{proErrors.bairro}</p>}
                           </div>
                         </div>
 
@@ -1237,6 +1370,8 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
                           </span>
                           <ArrowRight className="w-4 h-4" />
                         </button>
+
+                        <WhatsAppProfissionaisGroupButton id="btn-lp-pro-grupo-whatsapp" />
                       </form>
                     )}
                   </>
@@ -1440,7 +1575,7 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
       </main>
 
       {/* Quiet Footer */}
-      <footer className="bg-slate-900 text-slate-400 border-t border-slate-800 py-8 px-4 sm:px-6 lg:px-8">
+      <footer className="bg-slate-900 text-slate-400 border-t border-slate-800 py-8 px-4 sm:px-6 lg:px-8 pb-24 sm:pb-8">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
           <div className="flex items-center gap-2 text-white font-bold">
             <Hourglass className="w-4 h-4 text-amber-400" />
@@ -1483,6 +1618,20 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
           </div>
         </div>
       </footer>
+
+      {/* Botão flutuante de WhatsApp — contato direto da Kairós Tecnologia */}
+      <a
+        id="btn-lp-whatsapp-flutuante"
+        href={WHATSAPP_DIRETO_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={`Falar no WhatsApp ${WHATSAPP_DIRETO_DISPLAY}`}
+        className="fixed bottom-4 right-4 z-50 inline-flex items-center gap-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold px-4 sm:px-5 py-3.5 shadow-lg shadow-emerald-900/25 transition-colors"
+      >
+        <MessageCircle className="w-5 h-5 shrink-0" />
+        <span className="sm:hidden">WhatsApp</span>
+        <span className="hidden sm:inline">WhatsApp {WHATSAPP_DIRETO_DISPLAY}</span>
+      </a>
     </div>
   );
 };

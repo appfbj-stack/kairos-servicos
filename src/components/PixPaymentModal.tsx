@@ -11,6 +11,7 @@ import {
 import { Professional } from '../types.ts';
 import { PlansApi, type PlanCatalogItem } from '../services/api.ts';
 import { trackPixel } from '../utils/pixel.ts';
+import { usePlanCatalog } from '../hooks/usePlanCatalog.ts';
 
 interface PixPaymentModalProps {
   isOpen: boolean;
@@ -94,6 +95,7 @@ export const PixPaymentModal: React.FC<PixPaymentModalProps> = ({
 }) => {
   const [plans, setPlans] = useState<PlanCatalogItem[]>(FALLBACK_PLANS);
   const [loading, setLoading] = useState(false);
+  const { freeCredits } = usePlanCatalog();
   const [selectedNotice, setSelectedNotice] = useState<string | null>(null);
 
   useEffect(() => {
@@ -151,7 +153,7 @@ export const PixPaymentModal: React.FC<PixPaymentModalProps> = ({
                 </span>
               </div>
               <p className="text-xs sm:text-sm text-teal-100/90 mt-1">
-                Após os <strong>5 créditos gratuitos</strong>, assine um plano mensal com pagamento automático na <strong>Cakto</strong> (PIX ou Cartão) e liberação imediata.
+                Após os <strong>{freeCredits} créditos gratuitos</strong>, assine um plano mensal com pagamento automático na <strong>Cakto</strong> (PIX ou Cartão) e liberação imediata.
               </p>
             </div>
           </div>

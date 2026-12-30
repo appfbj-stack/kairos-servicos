@@ -2,6 +2,7 @@ import React from 'react';
 import { MapPin, ShieldCheck, Heart, Sparkles, Hourglass, MessageCircle } from 'lucide-react';
 import { City } from '../types.ts';
 import { useLojaPrice } from '../hooks/useLojaPrice.ts';
+import { usePlanCatalog } from '../hooks/usePlanCatalog.ts';
 
 interface FooterProps {
   selectedCity: City | null;
@@ -21,6 +22,7 @@ export const Footer: React.FC<FooterProps> = ({
   onOpenLandingPage
 }) => {
   const { brlMes } = useLojaPrice();
+  const { freeCredits, precos } = usePlanCatalog();
 
   return (
     <footer className="bg-slate-900 text-slate-400 text-xs border-t border-slate-800 pt-12 pb-8 px-4 sm:px-6 lg:px-8">
@@ -116,7 +118,7 @@ export const Footer: React.FC<FooterProps> = ({
             </p>
           </div>
           <p className="text-[11px] text-amber-300/90">
-            ★ Profissionais: 5 créditos grátis + planos mensais (R$ 29,90 / R$ 49,90 / R$ 79,90) · Lojas: {brlMes}.
+            ★ Profissionais: {freeCredits} créditos grátis + planos mensais ({precos.basico_20} / {precos.profissional_50} / {precos.premium_80}) · Lojas: {brlMes}.
           </p>
           <div className="space-y-2 pt-1">
             {onOpenRegisterClient && (

@@ -68,6 +68,7 @@ import { BusinessRegisterModal } from './components/BusinessRegisterModal.tsx';
 import { AuthLoginModal } from './components/AuthLoginModal.tsx';
 import { LandingCaptureView, LandingAudience } from './components/LandingCaptureView.tsx';
 import { useLojaPrice } from './hooks/useLojaPrice.ts';
+import { usePlanCatalog } from './hooks/usePlanCatalog.ts';
 import {
   calculateDistanceKm,
   getProfessionalCoordinates
@@ -127,6 +128,7 @@ export default function App() {
   const [filterAvailableNowOnly, setFilterAvailableNowOnly] = useState(false);
   const [minRatingFilter, setMinRatingFilter] = useState<number>(0);
   const { brl, brlMes, brlCurtoMes } = useLojaPrice();
+  const { freeCredits, precos, creditos, precoMinimo } = usePlanCatalog();
 
   // Geolocation & Distance Filter
   const [userLocation, setUserLocation] = useState<UserLocation | null>(null);
@@ -870,11 +872,11 @@ export default function App() {
                     <ul className="space-y-2 text-xs text-slate-600">
                       <li className="flex items-start gap-2">
                         <CheckCircle2 className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                        <span><strong>Teste grátis:</strong> comece com 5 créditos (5 contatos de clientes) sem cartão.</span>
+                        <span><strong>Teste grátis:</strong> comece com {freeCredits} créditos ({freeCredits} contatos de clientes) sem cartão.</span>
                       </li>
                       <li className="flex items-start gap-2">
                         <CheckCircle2 className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                        <span><strong>Planos mensais automáticos:</strong> Básico <strong>R$ 29,90</strong> (20 créditos), Profissional <strong>R$ 49,90</strong> (50 créditos) e Premium <strong>R$ 79,90</strong> (80 créditos).</span>
+                        <span><strong>Planos mensais automáticos:</strong> Básico <strong>{precos.basico_20}</strong> ({creditos.basico_20} créditos), Profissional <strong>{precos.profissional_50}</strong> ({creditos.profissional_50} créditos) e Premium <strong>{precos.premium_80}</strong> ({creditos.premium_80} créditos).</span>
                       </li>
                       <li className="flex items-start gap-2">
                         <CheckCircle2 className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
@@ -953,7 +955,7 @@ export default function App() {
                     Você é profissional autônomo ou tem uma loja em {locationLabel}?
                   </h3>
                   <p className="text-sm text-teal-100 leading-relaxed">
-                    Profissionais começam com 5 créditos grátis e planos a partir de R$ 29,90/mês. Lojas e comércios locais anunciam com banner, WhatsApp direto e mapa por {brlMes}.
+                    Profissionais começam com {freeCredits} créditos grátis e planos a partir de {precoMinimo}/mês. Lojas e comércios locais anunciam com banner, WhatsApp direto e mapa por {brlMes}.
                   </p>
                 </div>
 

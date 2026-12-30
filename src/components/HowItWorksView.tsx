@@ -13,6 +13,7 @@ import {
   Coins
 } from 'lucide-react';
 import { useLojaPrice } from '../hooks/useLojaPrice.ts';
+import { usePlanCatalog } from '../hooks/usePlanCatalog.ts';
 
 export const HowItWorksView: React.FC<{
   onOpenNewRequest: () => void;
@@ -23,6 +24,7 @@ export const HowItWorksView: React.FC<{
   onOpenRegisterBusiness?: () => void;
 }> = ({ onOpenNewRequest, onGoToPros, onGoToBizs, onOpenRegisterPro, onOpenRegisterClient, onOpenRegisterBusiness }) => {
   const { brl, brlMes, brlCurtoMes } = useLojaPrice();
+  const { freeCredits, precos, creditos, precoMinimo } = usePlanCatalog();
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-16">
@@ -114,7 +116,7 @@ export const HowItWorksView: React.FC<{
           </div>
           <div>
             <h2 className="text-xl font-extrabold text-white">Para Profissionais Autônomos</h2>
-            <p className="text-xs text-teal-200">5 créditos grátis para começar + planos mensais a partir de R$ 29,90 com zero comissão</p>
+            <p className="text-xs text-teal-200">{freeCredits} créditos grátis para começar + planos mensais a partir de {precoMinimo} com zero comissão</p>
           </div>
         </div>
 
@@ -123,9 +125,9 @@ export const HowItWorksView: React.FC<{
             <div className="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center font-bold">
               <Coins className="w-5 h-5" />
             </div>
-            <h3 className="font-bold text-slate-900 text-sm">1. 5 Créditos Grátis + 3 Planos Mensais</h3>
+            <h3 className="font-bold text-slate-900 text-sm">1. {freeCredits} Créditos Grátis + 3 Planos Mensais</h3>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Comece grátis com 5 contatos de clientes. Quando acabar, escolha seu plano com liberação automática: <strong>Básico R$ 29,90</strong> (20 créditos), <strong>Profissional R$ 49,90</strong> (50 créditos) ou <strong>Premium R$ 79,90</strong> (80 créditos). 100% do valor do serviço fica com você.
+              Comece grátis com {freeCredits} contatos de clientes. Quando acabar, escolha seu plano com liberação automática: <strong>Básico {precos.basico_20}</strong> ({creditos.basico_20} créditos), <strong>Profissional {precos.profissional_50}</strong> ({creditos.profissional_50} créditos) ou <strong>Premium {precos.premium_80}</strong> ({creditos.premium_80} créditos). 100% do valor do serviço fica com você.
             </p>
           </div>
 

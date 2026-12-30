@@ -23,6 +23,7 @@ import { LgpdConsentCheckbox } from './LgpdConsentCheckbox.tsx';
 import { NeighborhoodCombobox } from './NeighborhoodCombobox.tsx';
 import { getCityNeighborhoods, normalizeText } from '../data/sorocabaNeighborhoods.ts';
 import { trackPixel } from '../utils/pixel.ts';
+import { usePlanCatalog } from '../hooks/usePlanCatalog.ts';
 
 interface ProfessionalRegisterModalProps {
   isOpen: boolean;
@@ -174,15 +175,16 @@ export const ProfessionalRegisterModal: React.FC<ProfessionalRegisterModalProps>
   const [nome, setNome] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
   const [email, setEmail] = useState('');
-  const [categoriaId, setCategoriaId] = useState(categories[0]?.id || 'cat-eletrica');
+  const [categoriaId, setCategoriaId] = useState('');
   const [tituloProfissional, setTituloProfissional] = useState('');
-  const [bairroBase, setBairroBase] = useState(cityNeighborhoods.includes('Campolim') ? 'Campolim' : (cityNeighborhoods[0] || ''));
-  const [bairrosAtendidos, setBairrosAtendidos] = useState<string[]>(cityNeighborhoods.includes('Campolim') ? ['Campolim'] : (cityNeighborhoods[0] ? [cityNeighborhoods[0]] : []));
+  const [bairroBase, setBairroBase] = useState('');
+  const [bairrosAtendidos, setBairrosAtendidos] = useState<string[]>([]);
   const [bairroFiltroMulti, setBairroFiltroMulti] = useState('');
-  const [atendeTodaCidade, setAtendeTodaCidade] = useState(true);
+  const [atendeTodaCidade, setAtendeTodaCidade] = useState(false);
   const [atendeCidadesVizinhas, setAtendeCidadesVizinhas] = useState(false);
   const [selectedAvatar, setSelectedAvatar] = useState(PRESET_AVATARS[0].url);
   const [customAvatarUrl, setCustomAvatarUrl] = useState('');
+  const { freeCredits } = usePlanCatalog();
   const [servicos, setServicos] = useState<string[]>([
     getSuggestionsForCategory(categories[0]?.id || 'cat-eletrica')[0] || 'Atendimento em domicílio'
   ]);
@@ -202,31 +204,21 @@ export const ProfessionalRegisterModal: React.FC<ProfessionalRegisterModalProps>
 
   useEffect(() => {
     if (isOpen) {
-      const firstCat = categories[0]?.id || 'cat-eletrica';
-      const allNeighborhoods = getCityNeighborhoods(selectedCity);
-      const firstNeighborhood = allNeighborhoods.includes('Campolim')
-        ? 'Campolim'
-        : allNeighborhoods[0] || 'Centro';
-      const firstSuggestion =
-        CATEGORY_SUGGESTIONS[firstCat]?.[0] ||
-        categories[0]?.servicosPadrao?.[0] ||
-        categories[0]?.servicosExemplos?.[0] ||
-        'Atendimento em domicílio';
-
+      // Formulário abre em branco: o profissional escolhe categoria, bairro e serviços.
       setNome('');
       setWhatsapp('');
       setEmail('');
       setCidadeId(selectedCity.id);
-      setCategoriaId(firstCat);
+      setCategoriaId('');
       setTituloProfissional('');
-      setBairroBase(firstNeighborhood);
-      setBairrosAtendidos(firstNeighborhood ? [firstNeighborhood] : []);
+      setBairroBase('');
+      setBairrosAtendidos([]);
       setBairroFiltroMulti('');
-      setAtendeTodaCidade(true);
+      setAtendeTodaCidade(false);
       setAtendeCidadesVizinhas(false);
       setSelectedAvatar(PRESET_AVATARS[0].url);
       setCustomAvatarUrl('');
-      setServicos([firstSuggestion]);
+      setServicos([]);
       setNovoServicoInput('');
       setDescricao('');
       setHorarioAtendimento('Segunda a Sábado, das 08:00 às 18:00');
@@ -273,11 +265,9 @@ export const ProfessionalRegisterModal: React.FC<ProfessionalRegisterModalProps>
 
   // Switch category updates suggestions
   const handleCategoryChange = (newCatId: string) => {
+    // Trocar de categoria zera os servicos marcados: o profissional escolhe os dele.
     setCategoriaId(newCatId);
-    const suggestions = getSuggestionsForCategory(newCatId);
-    if (suggestions.length > 0 && servicos.length <= 1) {
-      setServicos(suggestions.slice(0, 2).filter(Boolean));
-    }
+    setServicos([]);
   };
 
   // Toggle neighborhood in list
@@ -305,6 +295,14 @@ export const ProfessionalRegisterModal: React.FC<ProfessionalRegisterModalProps>
 
     if (!tituloProfissional.trim()) {
       errs.tituloProfissional = 'Informe seu título profissional (ex: Eletricista Residencial)';
+    }
+
+    if (!categoriaId) {
+      errs.categoriaId = 'Escolha a categoria principal do serviço que você faz';
+    }
+
+    if (!bairroBase.trim()) {
+      errs.bairroBase = 'Informe o bairro onde você atende';
     }
 
     if (servicos.length === 0) {
@@ -420,7 +418,7 @@ export const ProfessionalRegisterModal: React.FC<ProfessionalRegisterModalProps>
             Cadastro de Prestador de Serviços
           </h2>
           <p className="text-xs sm:text-sm text-teal-100 mt-1 max-w-lg">
-            Cadastre-se sem pagar nada e ganhe 5 créditos grátis (5 telefones de clientes) para testar em Sorocaba e região e fechar seus primeiros serviços.
+            Cadastre-se sem pagar nada e ganhe {freeCredits} créditos grátis ({freeCredits} telefones de clientes) para testar em Sorocaba e região e fechar seus primeiros serviços.
           </p>
         </div>
 
@@ -617,14 +615,20 @@ export const ProfessionalRegisterModal: React.FC<ProfessionalRegisterModalProps>
                   <select
                     value={categoriaId}
                     onChange={(e) => handleCategoryChange(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-teal-500 outline-hidden font-medium"
+                    className={`w-full px-3.5 py-2.5 rounded-xl border text-sm bg-white focus:ring-2 focus:ring-teal-500 outline-hidden font-medium ${
+                      errors.categoriaId ? 'border-rose-400 bg-rose-50/50' : 'border-slate-300'
+                    }`}
                   >
+                    <option value="">Escolha a categoria...</option>
                     {categories.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.nome}
                       </option>
                     ))}
                   </select>
+                  {errors.categoriaId && (
+                    <p className="text-[11px] text-rose-600 mt-1">{errors.categoriaId}</p>
+                  )}
                 </div>
 
                 {/* Título Profissional */}
@@ -703,6 +707,9 @@ export const ProfessionalRegisterModal: React.FC<ProfessionalRegisterModalProps>
                       ? `Bairros de ${formCity.nome} — digite para filtrar ou clique na seta.`
                       : `Digite livremente o seu bairro em ${formCity.nome}.`}
                   </p>
+                  {errors.bairroBase && (
+                    <p className="text-[11px] text-rose-600 mt-1">{errors.bairroBase}</p>
+                  )}
                 </div>
               </div>
 
@@ -981,9 +988,9 @@ export const ProfessionalRegisterModal: React.FC<ProfessionalRegisterModalProps>
             <div className="p-4 rounded-2xl bg-amber-50/70 border border-amber-200/80 flex items-start gap-3">
               <Coins className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
               <div className="text-xs text-amber-900 space-y-1">
-                <span className="font-bold">Teste Grátis (5 Créditos Iniciais = 5 Telefones de Clientes):</span>
+                <span className="font-bold">Teste Grátis ({freeCredits} Créditos Iniciais = {freeCredits} Telefones de Clientes):</span>
                 <p className="text-[11px] text-amber-800 leading-relaxed">
-                  Seu cadastro é 100% gratuito e já vem com 5 créditos de teste para liberar o telefone de 5 clientes e fechar seus primeiros trabalhos. Depois que os 5 créditos terminarem, novos contatos ficam bloqueados até você recarregar créditos.
+                  Seu cadastro é 100% gratuito e já vem com {freeCredits} créditos de teste para liberar o telefone de {freeCredits} clientes e fechar seus primeiros trabalhos. Depois que os 5 créditos terminarem, novos contatos ficam bloqueados até você recarregar créditos.
                 </p>
               </div>
             </div>

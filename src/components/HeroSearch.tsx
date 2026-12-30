@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { City, ServiceCategory } from '../types.ts';
 import { useLojaPrice } from '../hooks/useLojaPrice.ts';
+import { usePlanCatalog } from '../hooks/usePlanCatalog.ts';
 
 interface HeroSearchProps {
   selectedCity: City | null;
@@ -44,6 +45,7 @@ export const HeroSearch: React.FC<HeroSearchProps> = ({
 }) => {
   const [query, setQuery] = useState('');
   const { brlCurtoMes } = useLojaPrice();
+  const { freeCredits } = usePlanCatalog();
 
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -102,7 +104,7 @@ export const HeroSearch: React.FC<HeroSearchProps> = ({
                   <div className="text-left leading-tight">
                     <div>Sou Profissional</div>
                     <div className="text-[11px] font-bold text-slate-800">
-                      Grátis · 5 créditos iniciais
+                      Grátis · {freeCredits} créditos iniciais
                     </div>
                   </div>
                 </button>

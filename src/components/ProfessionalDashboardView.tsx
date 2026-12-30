@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { Professional, ServiceRequest, ServiceCategory } from '../types.ts';
 import { StorageService } from '../services/storage.ts';
+import { usePlanCatalog } from '../hooks/usePlanCatalog.ts';
 import { PixPaymentModal } from './PixPaymentModal.tsx';
 
 interface ProfessionalDashboardViewProps {
@@ -62,6 +63,7 @@ export const ProfessionalDashboardView: React.FC<ProfessionalDashboardViewProps>
   const [newServiceInput, setNewServiceInput] = useState('');
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileSavedSuccess, setProfileSavedSuccess] = useState(false);
+  const { freeCredits, creditos, precoMinimo } = usePlanCatalog();
 
   useEffect(() => {
     setDisponivel(professional.disponivelAgora);
@@ -250,11 +252,11 @@ export const ProfessionalDashboardView: React.FC<ProfessionalDashboardViewProps>
               {oportunidadesSaldo > 0 ? (
                 <>
                   Cada crédito libera o telefone e WhatsApp de 1 cliente para você conversar e fechar o serviço.
-                  <span className="font-bold text-amber-200"> Quando seus 5 créditos de teste acabarem, novos contatos ficam bloqueados até recarregar.</span>
+                  <span className="font-bold text-amber-200"> Quando seus {freeCredits} créditos de teste acabarem, novos contatos ficam bloqueados até recarregar.</span>
                 </>
               ) : (
                 <span className="font-bold text-rose-200">
-                  Seus 5 créditos gratuitos de teste terminaram! A liberação de novos telefones de clientes e o botão direto de WhatsApp foram pausados. Recarregue seus créditos para continuar atendendo.
+                  Seus {freeCredits} créditos gratuitos de teste terminaram! A liberação de novos telefones de clientes e o botão direto de WhatsApp foram pausados. Recarregue seus créditos para continuar atendendo.
                 </span>
               )}
             </p>
@@ -271,7 +273,7 @@ export const ProfessionalDashboardView: React.FC<ProfessionalDashboardViewProps>
             className="px-5 py-3 rounded-2xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-500 hover:to-amber-600 text-slate-950 font-extrabold text-xs transition flex items-center justify-center gap-2 shadow-lg shadow-amber-500/20 cursor-pointer"
           >
             <QrCode className="w-4 h-4" />
-            <span>Assinar Plano de Créditos (a partir de R$ 29,90)</span>
+            <span>Assinar Plano de Créditos (a partir de {precoMinimo})</span>
           </button>
         </div>
       </div>
@@ -507,8 +509,8 @@ export const ProfessionalDashboardView: React.FC<ProfessionalDashboardViewProps>
             </div>
             <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200">
               <span className="text-[11px] font-bold text-slate-500 uppercase">Planos Mensais</span>
-              <p className="text-xl font-black text-slate-900 mt-1">A partir de R$ 29,90</p>
-              <span className="text-[11px] text-emerald-600 font-semibold">20, 50 ou 80 créditos/mês</span>
+              <p className="text-xl font-black text-slate-900 mt-1">A partir de {precoMinimo}</p>
+              <span className="text-[11px] text-emerald-600 font-semibold">{creditos.basico_20 ?? 20}, {creditos.profissional_50 ?? 50} ou {creditos.premium_80 ?? 80} créditos/mês</span>
             </div>
             <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200">
               <span className="text-[11px] font-bold text-slate-500 uppercase">Pagamento Automático</span>
