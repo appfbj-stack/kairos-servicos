@@ -84,7 +84,7 @@ export interface UploadInput {
  *     contentType: 'image/jpeg',
  *     buffer: <Buffer da imagem>,
  *   });
- *   // url = "https://servicos.fbautomacao.space/uploads/listings/abc123.jpg"
+ *   // url = "https://servicos.kairostecnologia.cloud/uploads/listings/abc123.jpg"
  */
 export async function uploadFile(input: UploadInput): Promise<string> {
   const ext = extFromMime(input.contentType);

@@ -121,7 +121,7 @@ KAIROS_SERVICOS_JWT_SECRET=$(openssl rand -hex 48)
 KAIROS_SERVICOS_MINIO_ROOT_USER=kairos
 KAIROS_SERVICOS_MINIO_ROOT_PASSWORD=$(openssl rand -hex 24)
 KAIROS_SERVICOS_MINIO_BUCKET=kairos-servicos-images
-KAIROS_SERVICOS_MINIO_PUBLIC_URL=https://servicos.fbautomacao.space/uploads
+KAIROS_SERVICOS_MINIO_PUBLIC_URL=https://servicos.kairostecnologia.cloud/uploads
 PIX_KEY=02598018796
 PIX_KEY_TYPE=cpf
 
@@ -132,9 +132,15 @@ docker compose -p kairos-servicos -f docker-compose.prod.yml up -d
 Caddy (no host):
 
 ```caddy
-servicos.fbautomacao.space {
-    reverse_proxy /api/* 127.0.0.1:3051
-    reverse_proxy /uploads/* 127.0.0.1:9000
-    reverse_proxy 127.0.0.1:3052
+servicos.kairostecnologia.cloud {
+    handle /api/* {
+        reverse_proxy 127.0.0.1:3151
+    }
+    handle_path /uploads/* {
+        reverse_proxy 127.0.0.1:9051
+    }
+    handle {
+        reverse_proxy 127.0.0.1:3152
+    }
 }
 ```
