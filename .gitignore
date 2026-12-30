@@ -12,6 +12,9 @@ server/dist/
 server/.env
 server/drizzle/meta/
 
+# Build de dev local (service worker experimental) - lixo, nao versionar
+dev-dist/
+
 # IDE
 .vscode/
 .idea/
