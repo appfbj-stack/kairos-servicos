@@ -116,6 +116,12 @@ export const Footer: React.FC<FooterProps> = ({
             <p className="text-[11px] text-slate-400 leading-normal">
               Nunca divulgamos números ou endereços de clientes em páginas públicas. Todo contato ocorre após solicitação ou proposta.
             </p>
+            <a
+              href="/?lp=profissionais#termos-privacidade"
+              className="inline-flex items-center gap-1 text-[11px] font-bold text-teal-300 hover:text-teal-200 transition-colors"
+            >
+              <span>Ver Termos de Uso e Privacidade</span>
+            </a>
           </div>
           <p className="text-[11px] text-amber-300/90">
             ★ Profissionais: {freeCredits} créditos grátis + planos mensais ({precos.basico_20} / {precos.profissional_50} / {precos.premium_80}) · Lojas: {brlMes}.

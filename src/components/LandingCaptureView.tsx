@@ -34,6 +34,7 @@ import { formatarPrecoPlano } from '../services/planCatalog.ts';
 import heroProImg from '../assets/images/lp_hero_pro_1797670427077.jpg';
 import heroClientImg from '../assets/images/lp_hero_client_1797670427125.jpg';
 import tradesShowcaseImg from '../assets/images/lp_showcase_trades_1797670428540.jpg';
+import fotoResponsavel from '../assets/images/fernando-borges.jpg';
 
 export type LandingAudience = 'profissional' | 'cliente';
 
@@ -61,6 +62,9 @@ const WHATSAPP_PROFISSIONAIS_GROUP_URL =
 const WHATSAPP_DIRETO_NUMERO = '5515991522240';
 const WHATSAPP_DIRETO_DISPLAY = '(15) 99152-2240';
 const WHATSAPP_DIRETO_URL = `https://wa.me/${WHATSAPP_DIRETO_NUMERO}`;
+
+// Empresa responsável pelo Kairos Serviços.
+const CNPJ_KAIROS_TECNOLOGIA = '37.345.291/0001-60';
 
 const WhatsAppProfissionaisGroupButton: React.FC<{ id: string; className?: string }> = ({
   id,
@@ -947,16 +951,21 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
                 {/* Trust Block — quem está atrás o produto */}
                 <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 space-y-4">
                   <div className="flex items-center gap-4">
-                    {/* Trocar por <img src={fotoDev}> quando o retrato do dev for enviado */}
-                    <div className="h-16 w-16 shrink-0 rounded-full bg-gradient-to-br from-teal-600 via-teal-700 to-slate-900 text-white grid place-items-center text-xl font-black ring-4 ring-teal-50">
-                      FB
-                    </div>
+                    <img
+                      src={fotoResponsavel}
+                      alt="Fernando Borges, desenvolvedor do Kairos Serviços"
+                      className="h-20 w-20 shrink-0 rounded-full object-cover ring-4 ring-teal-50"
+                      referrerPolicy="no-referrer"
+                    />
                     <div className="min-w-0">
                       <p className="text-base font-extrabold text-slate-900 leading-tight">
                         Fernando Borges
                       </p>
                       <p className="text-xs text-slate-600 leading-snug">
                         Desenvolvedor · Kairós Tecnologia, Sorocaba/SP
+                      </p>
+                      <p className="text-[11px] text-slate-500 leading-snug mt-0.5">
+                        CNPJ {CNPJ_KAIROS_TECNOLOGIA}
                       </p>
                     </div>
                   </div>
@@ -992,6 +1001,19 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
                       </span>
                     </div>
                   </div>
+
+                  <a
+                    href="#termos-privacidade"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      scrollToSection('termos-privacidade');
+                    }}
+                    className="inline-flex items-center gap-1.5 text-xs font-bold text-teal-700 hover:text-teal-800 transition-colors cursor-pointer"
+                  >
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                    <span>Termos de Uso e Privacidade</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </a>
                 </div>
               </div>
 
@@ -1574,15 +1596,88 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
         </section>
       </main>
 
+        {/* SECTION 4: TERMOS DE USO E PRIVACIDADE (LGPD) */}
+        <section id="termos-privacidade" className="bg-slate-50 border-t border-slate-200 py-12 lg:py-16">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+            <div className="max-w-3xl space-y-2">
+              <p className="text-xs font-semibold text-teal-700">Transparência</p>
+              <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">
+                Termos de Uso e Privacidade (LGPD)
+              </h2>
+              <p className="text-sm text-slate-600 leading-relaxed">
+                Resumo simples de como o Kairos Serviços trata seus dados. Dúvidas ou pedidos de
+                exclusão: WhatsApp {WHATSAPP_DIRETO_DISPLAY}.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs text-slate-600">
+              <div className="rounded-2xl bg-white border border-slate-200 p-4 space-y-1.5">
+                <p className="font-bold text-slate-900">Quem é o responsável</p>
+                <p>
+                  Kairós Tecnologia, CNPJ {CNPJ_KAIROS_TECNOLOGIA}, de Sorocaba/SP. O Kairos Serviços
+                  é o produto dessa empresa.
+                </p>
+              </div>
+
+              <div className="rounded-2xl bg-white border border-slate-200 p-4 space-y-1.5">
+                <p className="font-bold text-slate-900">Dados que coletamos</p>
+                <p>
+                  Nome, WhatsApp, cidade, bairro, categoria e serviços informados no cadastro. Não
+                  coletamos CPF e não pedimos dados de cartão — o pagamento é feito direto com a
+                  Cakto.
+                </p>
+              </div>
+
+              <div className="rounded-2xl bg-white border border-slate-200 p-4 space-y-1.5">
+                <p className="font-bold text-slate-900">Para que usamos</p>
+                <p>
+                  Exibir seu perfil no diretório local da sua cidade e permitir que clientes falem
+                  com você direto no WhatsApp. A base legal é o seu consentimento no cadastro.
+                </p>
+              </div>
+
+              <div className="rounded-2xl bg-white border border-slate-200 p-4 space-y-1.5">
+                <p className="font-bold text-slate-900">Compartilhamento</p>
+                <p>
+                  Não vendemos nem alugamos dados. O contato acontece direto entre você e o
+                  profissional. Usamos cookies de medição de audiência do Meta Pixel e guardamos
+                  preferências e cadastro no seu navegador.
+                </p>
+              </div>
+
+              <div className="rounded-2xl bg-white border border-slate-200 p-4 space-y-1.5">
+                <p className="font-bold text-slate-900">Retenção</p>
+                <p>
+                  Os dados ficam enquanto o seu perfil estiver ativo no diretório. Você pode pedir a
+                  exclusão quando quiser.
+                </p>
+              </div>
+
+              <div className="rounded-2xl bg-white border border-slate-200 p-4 space-y-1.5">
+                <p className="font-bold text-slate-900">Seus direitos (LGPD)</p>
+                <p>
+                  Acesso, correção, portabilidade, anonimização e eliminação dos dados. Solicite
+                  pelo WhatsApp {WHATSAPP_DIRETO_DISPLAY} — respondemos direto com o responsável.
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
       {/* Quiet Footer */}
       <footer className="bg-slate-900 text-slate-400 border-t border-slate-800 py-8 px-4 sm:px-6 lg:px-8 pb-24 sm:pb-8">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
-          <div className="flex items-center gap-2 text-white font-bold">
-            <Hourglass className="w-4 h-4 text-amber-400" />
-            <span>Kairos Serviços</span>
-            <span className="text-slate-500 font-normal">
-              · Sorocaba e Região (SP)
-            </span>
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 text-white font-bold">
+              <Hourglass className="w-4 h-4 text-amber-400" />
+              <span>Kairos Serviços</span>
+              <span className="text-slate-500 font-normal">
+                · Sorocaba e Região (SP)
+              </span>
+            </div>
+            <p className="text-[11px] text-slate-500">
+              Kairós Tecnologia · CNPJ {CNPJ_KAIROS_TECNOLOGIA}
+            </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-5">
@@ -1607,6 +1702,16 @@ export const LandingCaptureView: React.FC<LandingCaptureViewProps> = ({
             >
               Empresas & Lojas
             </button>
+            <a
+              href="#termos-privacidade"
+              onClick={(e) => {
+                e.preventDefault();
+                scrollToSection('termos-privacidade');
+              }}
+              className="hover:text-white transition-colors cursor-pointer"
+            >
+              Termos e Privacidade
+            </a>
             <button
               type="button"
               onClick={() => onEnterMarketplace('home')}
